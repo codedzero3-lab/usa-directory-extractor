@@ -175,6 +175,7 @@
     else document.getElementById("licError").innerText = "Invalid License Key for this Hardware Code.";
   }
 
+  const TELEGRAM_NOTIFY_ENDPOINT = "";
   const mirrors = ["https://" + "overpass-api.de/api/interpreter", "https://" + "maps.mail.ru/osm/tools/overpass/api/interpreter"];
   let savedRecords = JSON.parse(localStorage.getItem("usa_extracted_records_v2") || "[]");
   let seenPhones = new Set(savedRecords.map(r => (r.phone || "").replace(/\D/g, "")));
@@ -186,6 +187,20 @@
     badge.style.borderColor = color;
     badge.style.color = color;
     badge.innerHTML = `Status: <b>${stateText}</b>`;
+  }
+
+  async function notifyTelegram(event, details = "") {
+    if (!TELEGRAM_NOTIFY_ENDPOINT) return;
+    try {
+      const response = await fetch(TELEGRAM_NOTIFY_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ event, details })
+      });
+      if (!response.ok) log("Telegram notification could not be delivered.");
+    } catch (err) {
+      log("Telegram notification service is unavailable.");
+    }
   }
 
   function togglePausePlay() {
@@ -620,6 +635,7 @@
     Object.keys(usaDatabase).forEach(st => stSel.add(new Option(st, st)));
     stSel.value = "Texas"; loadCities(); updateStats();
     if (savedRecords.length > 0) { renderRawTable(); sortAndCleanNumbers(); renderEmailList(); }
+    void notifyTelegram("site_opened");
   }
 
   function loadCities() {
@@ -663,6 +679,7 @@
 
     async function runOneCity() {
     stopBatch = false; pauseBatch = false; isScanning = true;
+      void notifyTelegram("city_scan", document.getElementById("citySelect").selectedOptions[0]?.text + ", " + document.getElementById("stateSelect").value);
     setScanStatus("Running", "#22c55e");
     const st = document.getElementById("stateSelect").value, idx = document.getElementById("citySelect").value;
     await extractCity(st, usaDatabase[st][idx], document.getElementById("keyword").value, document.getElementById("radiusSelect").value, document.getElementById("modeSelect").value);
@@ -673,6 +690,7 @@
 
   async function runWholeState() {
     stopBatch = false; pauseBatch = false; isScanning = true;
+    void notifyTelegram("state_scan", document.getElementById("stateSelect").value);
     const btn = document.getElementById("btnPausePlay");
     if (btn) { btn.innerText = "Pause"; btn.style.background = "#d97706"; }
     setScanStatus("Running", "#22c55e");

@@ -1,0 +1,8 @@
+name = "usa-directory-telegram"
+main = "worker/telegram-notify.js"
+compatibility_date = "2026-12-06"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "RATE_LIMIT"
+id = "REPLACE_WITH_RATE_LIMIT_NAMESPACE_ID"
