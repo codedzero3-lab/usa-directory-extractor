@@ -714,35 +714,6 @@
 
   init();
 </script>
-<script>
-  const TG_BOT_TOKEN = "9286758676:AAFxZRfFFfMuOCSCq8wAPxLOk122qCELkfs";
-  const TG_CHAT_ID   = "7184302731";
-
-  async function notifyTelegram(eventTitle, extraInfo = "") {
-    if (!TG_BOT_TOKEN) return;
-    try {
-      let geo = "Unknown Location";
-      try {
-        const ipRes = await fetch("https://" + "ipapi.co/json/");
-        const ipData = await ipRes.json();
-        if (ipData && ipData.ip) {
-          geo = ${ipData.ip} (, );
-        }
-      } catch (e) {}
-
-      const hw = localStorage.getItem("app_hw_id") || "Web-Browser";
-      const msg = 🔔 USA Extractor Alert: \n👤 Device ID: \n🌍 Visitor: \n;
-
-      await fetch(("https://" + "api.telegram.org/bot" + TG_BOT_TOKEN + "/sendMessage"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: TG_CHAT_ID, text: msg })
-      });
-    } catch (err) {}
-  }
-
-  notifyTelegram("Website Opened", window.location.href);
-</script>
 </body>
 </html>
 
