@@ -661,7 +661,7 @@
     }
   }
 
-    async function runOneCity() { notifyTelegram("Single City Scan", document.getElementById("citySelect").selectedOptions[0]?.text + ", " + document.getElementById("stateSelect").value);
+    async function runOneCity() {
     stopBatch = false; pauseBatch = false; isScanning = true;
     setScanStatus("Running", "#22c55e");
     const st = document.getElementById("stateSelect").value, idx = document.getElementById("citySelect").value;
@@ -671,7 +671,7 @@
     if (!stopBatch) setScanStatus("Idle", "#94a3b8");
   }
 
-  async function runWholeState() { notifyTelegram("Whole State Scan", document.getElementById("stateSelect").value);
+  async function runWholeState() {
     stopBatch = false; pauseBatch = false; isScanning = true;
     const btn = document.getElementById("btnPausePlay");
     if (btn) { btn.innerText = "Pause"; btn.style.background = "#d97706"; }
