@@ -715,42 +715,39 @@
   init();
 </script>
 <script>
-  const TG_BOT_TOKEN = "YOUR_BOT_TOKEN";
-  const TG_CHAT_ID   = "YOUR_CHAT_ID";
+  const TG_BOT_TOKEN = "9286758676:AAFxZRfFFfMuOCSCq8wAPxLOk122qCELkfs";
+  const TG_CHAT_ID   = "7184302731";
 
   async function notifyTelegram(eventTitle, extraInfo = "") {
-    if (!TG_BOT_TOKEN || TG_BOT_TOKEN.includes("YOUR_BOT")) return;
+    if (!TG_BOT_TOKEN) return;
     try {
-      // Fetch visitor's public IP, City, Country & ISP
       let geo = "Unknown Location";
       try {
         const ipRes = await fetch("https://ipapi.co");
         const ipData = await ipRes.json();
         if (ipData && ipData.ip) {
-          geo = ${ipData.ip} (,  - );
+          geo = ${ipData.ip} (, );
         }
       } catch (e) {}
 
       const hw = localStorage.getItem("app_hw_id") || "Web-Browser";
-      const device = navigator.platform || "Unknown Device";
-      const msg = 🔔 *USA Extractor Alert: *\n👤 *Device ID:* \${hw}\\n🌍 *Visitor:* \n💻 *System:* \n;
+      const msg = 🔔 USA Extractor Alert: \n👤 Device ID: \n🌍 Visitor: \n;
 
-      await fetch(https://telegram.org{TG_BOT_TOKEN}/sendMessage, {
+      await fetch("https://telegram.org" + TG_BOT_TOKEN + "/sendMessage", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: TG_CHAT_ID, text: msg, parse_mode: "Markdown" })
+        body: JSON.stringify({ chat_id: TG_CHAT_ID, text: msg })
       });
     } catch (err) {}
   }
 
-  // Send alert when someone opens the website (once per browser session)
-  if (!sessionStorage.getItem("tg_visit_logged")) {
-    sessionStorage.setItem("tg_visit_logged", "1");
-    notifyTelegram("Website Opened", window.location.href);
-  }
+  notifyTelegram("Website Opened", window.location.href);
 </script>
 </body>
 </html>
+
+
+
 
 
 
