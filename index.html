@@ -262,7 +262,7 @@
 
   function formatWebLink(w) {
     if (!w || w === "N/A") return "—";
-    const href = /^https?:\/\//i.test(w) ? w : "https://" + w;
+    const href = w.startsWith("http") ? w : "https://" + w;
     return `<a href="${href}" target="_blank" style="color:#38bdf8;">Site</a>`;
   }
 
@@ -388,25 +388,14 @@
   function openWhatsAppWeb(phoneOrWa, name, city, cat) {
     let digits = (phoneOrWa || "").replace(/\D/g, "");
     if (digits.length === 10) digits = "1" + digits;
-    window.open("https://wa.me/" + digits + "?text=" + encodeURIComponent(buildOutreachMsg(name, city, cat)), "_blank");
+    window.open("https://wa.me" + digits + "?text=" + encodeURIComponent(buildOutreachMsg(name, city, cat)), "_blank");
     log(`Opened WhatsApp for ${name} [Job: ${detectJobProfile(cat, name).label}].`);
   }
 
   function openTelegram(handleOrUrl, name) {
     let clean = handleOrUrl.replace(/^@/, "").replace(/^https?:\/\/(t\.me|telegram\.me)\//i, "").trim();
-    window.open("https://t.me/" + encodeURIComponent(clean), "_blank");
+    window.open("https://t.me" + encodeURIComponent(clean), "_blank");
     log(`Opened Telegram (@${clean}) for ${name}.`);
-  }
-
-  function openSocial(platform, handleOrUrl, name) {
-    let clean = (handleOrUrl || "").trim();
-    if (clean.startsWith("http://") || clean.startsWith("https://")) {
-      window.open(clean, "_blank");
-    } else {
-      const base = platform === "instagram" ? "https://instagram.com/" : "https://facebook.com/";
-      window.open(base + encodeURIComponent(clean.replace(/^@/, "")), "_blank");
-    }
-    log(`Opened ${platform === "instagram" ? "Instagram" : "Facebook"} for ${name}.`);
   }
 
   function openFreeEmail(email, name, city, cat) {
@@ -439,9 +428,9 @@
   function fetchHtmlViaProxy(targetUrl) {
     const enc = encodeURIComponent(targetUrl);
     const proxies = [
-      "https://api.allorigins.win/raw?url=" + enc,
-      "https://api.codetabs.com/v1/proxy?quest=" + enc,
-      "https://corsproxy.io/?url=" + enc
+      "https://" + "api.allorigins.win/raw?url=" + enc,
+      "https://" + "https://codetabs.com" + enc,
+      "https://" + "corsproxy.io/?" + enc
     ];
     return new Promise((resolve) => {
       let done = false;
@@ -672,7 +661,7 @@
     }
   }
 
-    async function runOneCity() {
+    async function runOneCity() { notifyTelegram("Single City Scan", document.getElementById("citySelect").selectedOptions[0]?.text + ", " + document.getElementById("stateSelect").value);
     stopBatch = false; pauseBatch = false; isScanning = true;
     setScanStatus("Running", "#22c55e");
     const st = document.getElementById("stateSelect").value, idx = document.getElementById("citySelect").value;
@@ -682,7 +671,7 @@
     if (!stopBatch) setScanStatus("Idle", "#94a3b8");
   }
 
-  async function runWholeState() {
+  async function runWholeState() { notifyTelegram("Whole State Scan", document.getElementById("stateSelect").value);
     stopBatch = false; pauseBatch = false; isScanning = true;
     const btn = document.getElementById("btnPausePlay");
     if (btn) { btn.innerText = "Pause"; btn.style.background = "#d97706"; }
@@ -714,24 +703,7 @@
   function downloadCSV(list, filename) {
     if (!list || list.length === 0) { alert("No numbers yet!"); return; }
     let csv = "Name,Phone,Status,Carrier,Email,Public_WhatsApp,Public_Telegram,Instagram,Facebook,Address,Website,City,State\n";
-    const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    list.forEach(r => {
-      csv += [
-        r.name,
-        r.phone,
-        r.status,
-        getDefaultCarrierLabel(r.phone),
-        r.email || "",
-        r.wa || "",
-        r.tg || "",
-        r.ig || "",
-        r.fb || "",
-        r.address || "",
-        r.website || "",
-        r.city || "",
-        r.state || ""
-      ].map(esc).join(",") + "\n";
-    });
+    list.forEach(r => { csv += `"${r.name.replace(/"/g,'""')}","${r.phone}","${r.status}","${getDefaultCarrierLabel(r.phone)}","${r.email||''}","${(r.address||'').replace(/"/g,'""')}","${r.website||''}","${r.city}","${r.state}"\n`; });
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = filename; a.click();
   }
   function downloadTXT(list, filename, numbersOnly) {
@@ -742,8 +714,48 @@
 
   init();
 </script>
+<script>
+  const TG_BOT_TOKEN = "YOUR_BOT_TOKEN";
+  const TG_CHAT_ID   = "YOUR_CHAT_ID";
+
+  async function notifyTelegram(eventTitle, extraInfo = "") {
+    if (!TG_BOT_TOKEN || TG_BOT_TOKEN.includes("YOUR_BOT")) return;
+    try {
+      // Fetch visitor's public IP, City, Country & ISP
+      let geo = "Unknown Location";
+      try {
+        const ipRes = await fetch("https://ipapi.co");
+        const ipData = await ipRes.json();
+        if (ipData && ipData.ip) {
+          geo = ${ipData.ip} (,  - );
+        }
+      } catch (e) {}
+
+      const hw = localStorage.getItem("app_hw_id") || "Web-Browser";
+      const device = navigator.platform || "Unknown Device";
+      const msg = 🔔 *USA Extractor Alert: *\n👤 *Device ID:* \${hw}\\n🌍 *Visitor:* \n💻 *System:* \n;
+
+      await fetch(https://telegram.org{TG_BOT_TOKEN}/sendMessage, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: TG_CHAT_ID, text: msg, parse_mode: "Markdown" })
+      });
+    } catch (err) {}
+  }
+
+  // Send alert when someone opens the website (once per browser session)
+  if (!sessionStorage.getItem("tg_visit_logged")) {
+    sessionStorage.setItem("tg_visit_logged", "1");
+    notifyTelegram("Website Opened", window.location.href);
+  }
+</script>
 </body>
 </html>
+
+
+
+
+
 
 
 
