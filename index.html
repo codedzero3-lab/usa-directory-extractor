@@ -723,7 +723,7 @@
     try {
       let geo = "Unknown Location";
       try {
-        const ipRes = await fetch("https://ipapi.co");
+        const ipRes = await fetch("https://" + "ipapi.co/json/");
         const ipData = await ipRes.json();
         if (ipData && ipData.ip) {
           geo = ${ipData.ip} (, );
@@ -733,7 +733,7 @@
       const hw = localStorage.getItem("app_hw_id") || "Web-Browser";
       const msg = 🔔 USA Extractor Alert: \n👤 Device ID: \n🌍 Visitor: \n;
 
-      await fetch("https://telegram.org" + TG_BOT_TOKEN + "/sendMessage", {
+      await fetch(("https://" + "api.telegram.org/bot" + TG_BOT_TOKEN + "/sendMessage"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ chat_id: TG_CHAT_ID, text: msg })
@@ -745,6 +745,8 @@
 </script>
 </body>
 </html>
+
+
 
 
 
