@@ -652,10 +652,11 @@
     if (mode === "professionals") filterTag = '["office"~"lawyer|estate_agent|insurance|accountant|financial|consultant|therapist|doctor|architect"]["phone"]';
     if (mode === "contractors") filterTag = '["craft"]["phone"]';
     const query = `[out:json][timeout:10];(node${filterTag}(around:${radius},${cityObj.lat},${cityObj.lon});way${filterTag}(around:${radius},${cityObj.lat},${cityObj.lon}););out tags qt;`;
+    let lastFailure = "Network error";
     for (let m = 0; m < mirrors.length; m++) {
       try {
         const res = await fetch(mirrors[m], { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "data=" + encodeURIComponent(query) });
-        if (!res.ok) { if (m < mirrors.length - 1) continue; return; }
+        if (!res.ok) { lastFailure = `HTTP ${res.status}`; continue; }
         const data = await res.json(), kw = keyword.trim().toLowerCase(); let newCount = 0;
         (data.elements || []).forEach(el => {
           const t = el.tags || {}, phone = t.phone || t["contact:phone"], name = t.name || "Listed Contact";
@@ -673,13 +674,16 @@
           }
         });
         log(prefix + `${cityObj.name}: +${newCount} numbers`); return;
-      } catch (err) {}
+      } catch (err) {
+        lastFailure = err instanceof TypeError ? "Network error or request blocked by the browser" : "Invalid response from Overpass";
+      }
     }
+    log(`<span style='color:#f87171'>${prefix}${cityObj.name}: scan failed (${lastFailure}).</span>`);
   }
 
-    async function runOneCity() {
+  async function runOneCity() {
     stopBatch = false; pauseBatch = false; isScanning = true;
-      void notifyTelegram("city_scan", document.getElementById("citySelect").selectedOptions[0]?.text + ", " + document.getElementById("stateSelect").value);
+    void notifyTelegram("city_scan", document.getElementById("citySelect").selectedOptions[0]?.text + ", " + document.getElementById("stateSelect").value);
     setScanStatus("Running", "#22c55e");
     const st = document.getElementById("stateSelect").value, idx = document.getElementById("citySelect").value;
     await extractCity(st, usaDatabase[st][idx], document.getElementById("keyword").value, document.getElementById("radiusSelect").value, document.getElementById("modeSelect").value);
