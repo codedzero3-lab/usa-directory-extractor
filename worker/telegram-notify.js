@@ -2,9 +2,12 @@ const ALLOWED_ORIGIN = "https://codedzero3-lab.github.io";
 const EVENTS = {
   site_opened: "Website opened",
   city_scan: "City scan started",
-  state_scan: "State scan started"
+  state_scan: "State scan started",
+  sms_sent: "SMS sent",
+  sms_failed: "SMS failed"
 };
-const RATE_LIMIT_KEY = "telegram-notify-cooldown";
+const RATE_LIMIT_PREFIX = "telegram-notify";
+const RATE_LIMIT_PER_MINUTE = 30;
 
 function jsonResponse(body, status, origin) {
   return new Response(JSON.stringify(body), {
@@ -65,12 +68,13 @@ export default {
       return jsonResponse({ ok: false, error: "Unsupported event" }, 400, ALLOWED_ORIGIN);
     }
 
-    const existing = await env.RATE_LIMIT.get(RATE_LIMIT_KEY);
-    if (existing) {
-      return jsonResponse({ ok: true, throttled: true }, 202, ALLOWED_ORIGIN);
+    const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+    const rateLimitKey = `${RATE_LIMIT_PREFIX}:${clientIp}`;
+    const requestCount = Number(await env.RATE_LIMIT.get(rateLimitKey) || 0);
+    if (requestCount >= RATE_LIMIT_PER_MINUTE) {
+      return jsonResponse({ ok: false, error: "Notification rate limit exceeded" }, 429, ALLOWED_ORIGIN);
     }
-
-    await env.RATE_LIMIT.put(RATE_LIMIT_KEY, "1", { expirationTtl: 60 });
+    await env.RATE_LIMIT.put(rateLimitKey, String(requestCount + 1), { expirationTtl: 60 });
     const details = String(payload.details || "")
       .replace(/[\u0000-\u001f\u007f]/g, " ")
       .slice(0, 120);
@@ -87,7 +91,13 @@ export default {
       return jsonResponse({ ok: false, error: "Telegram is unreachable" }, 502, ALLOWED_ORIGIN);
     }
 
-    if (!telegramResponse.ok) {
+    let telegramResult;
+    try {
+      telegramResult = await telegramResponse.json();
+    } catch {
+      return jsonResponse({ ok: false, error: "Telegram returned an invalid response" }, 502, ALLOWED_ORIGIN);
+    }
+    if (!telegramResponse.ok || telegramResult.ok !== true) {
       return jsonResponse({ ok: false, error: "Telegram rejected the notification" }, 502, ALLOWED_ORIGIN);
     }
     return jsonResponse({ ok: true }, 200, ALLOWED_ORIGIN);

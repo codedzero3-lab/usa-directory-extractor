@@ -31,6 +31,8 @@ Worker's secrets rather than in `index.html`.
    `https://usa-directory-telegram.<account>.workers.dev/notify`. Commit and push
    that change to publish the notification integration.
 
-The Worker accepts only the app's origin and a fixed set of event types. It sends
-generic page-open and scan-start alerts, includes no visitor IP or device ID, and
-limits all alerts to one per minute.
+The Worker accepts only the app's origin and a fixed set of event types. SMS
+summaries include the destination phone, send result, Textbelt ID, and failure
+reason when present; they never include the message body or API key. The Worker
+does not send visitor IP or device ID and limits notifications to 30 per client
+IP per minute.
