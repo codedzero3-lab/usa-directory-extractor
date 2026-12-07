@@ -18,7 +18,7 @@
   .row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: flex-end; }
   .col { flex: 1; min-width: 90px; }
   label { display: block; font-size: 11px; color: #94a3b8; margin-bottom: 3px; font-weight: bold; }
-  select, input[type="text"], input[type="number"], textarea, button { width: 100%; padding: 7px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: white; font-size: 12px; }
+  select, input[type="text"], input[type="number"], input[type="tel"], textarea, button { width: 100%; padding: 7px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: white; font-size: 12px; }
   button { background: #0284c7; border: none; font-weight: bold; cursor: pointer; }
   button:hover { opacity: 0.9; }
   .btn-purple { background: #7c3aed; } .btn-red { background: #dc2626; } .btn-orange { background: #d97706; }
@@ -95,6 +95,11 @@
       <div class="box-title"><span style="color:#38bdf8;">Box 2: Free Outreach (WhatsApp &amp; Email Scraper)</span><span style="font-size:11px; color:#22c55e;">Zero Cost</span></div>
       <label>Message Template (Leave blank for AUTO-JOB message, or use {name}, {job}, {city})</label>
       <textarea id="outreachTpl" rows="2" style="margin-bottom:8px;" placeholder="Leave blank to auto-write based on their job, or type: Hi {name}, we help {job} teams in {city}..."></textarea>
+      <div class="row">
+        <div class="col"><label>Textbelt API Key</label><input type="text" id="textbeltKey" value="textbelt" autocomplete="off"></div>
+        <div class="col"><label>Test Phone Number</label><input type="tel" id="textbeltPhone" placeholder="+1 555 555 0123" autocomplete="tel"></div>
+        <div class="col" style="max-width:90px;"><label>&nbsp;</label><button class="btn-green" id="textbeltSendButton" onclick="sendTextbeltSms()">Send</button></div>
+      </div>
       <div class="row">
         <div class="col"><button class="btn-purple" onclick="scrapeWebsiteEmails()">Scan Box 4 Websites for Emails</button></div>
         <div class="col" style="max-width:90px;"><button class="btn-red" onclick="stopEmailScan = true">Stop</button></div>
@@ -416,6 +421,47 @@
   function openFreeEmail(email, name, city, cat) {
     window.open(`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Quick question for " + name)}&body=${encodeURIComponent(buildOutreachMsg(name, city, cat))}`, "_blank");
   }
+
+  function escapeConsoleText(value) {
+    return String(value).replace(/[&<>"]/g, ch => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      "\"": "&quot;"
+    })[ch]);
+  }
+
+  async function sendTextbeltSms() {
+    const phone = document.getElementById("textbeltPhone").value.trim();
+    const key = document.getElementById("textbeltKey").value.trim();
+    const button = document.getElementById("textbeltSendButton");
+    if (!phone || !key) {
+      log("Enter a test phone number and Textbelt API key before sending.");
+      return;
+    }
+
+    button.disabled = true;
+    const message = buildOutreachMsg("there", "your area", "General");
+    try {
+      const response = await fetch("https://textbelt.com/text", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone, message, key })
+      });
+      let data;
+      try {
+        data = await response.json();
+      } catch {
+        throw new Error(`Textbelt returned a non-JSON response (HTTP ${response.status}).`);
+      }
+      log(`Textbelt response (HTTP ${response.status}): ${escapeConsoleText(JSON.stringify(data))}`);
+    } catch (error) {
+      log(`Textbelt request failed: ${escapeConsoleText(error.message || "Unknown error")}`);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
     async function fetchWithTimeout(url, ms = 4500) {
     const ctrl = new AbortController();
     const id = setTimeout(() => ctrl.abort(), ms);
