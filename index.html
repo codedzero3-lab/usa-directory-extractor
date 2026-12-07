@@ -18,7 +18,7 @@
   .row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: flex-end; }
   .col { flex: 1; min-width: 90px; }
   label { display: block; font-size: 11px; color: #94a3b8; margin-bottom: 3px; font-weight: bold; }
-  select, input[type="text"], input[type="number"], input[type="tel"], textarea, button { width: 100%; padding: 7px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: white; font-size: 12px; }
+  select, input[type="text"], input[type="number"], input[type="tel"], input[type="url"], textarea, button { width: 100%; padding: 7px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: white; font-size: 12px; }
   button { background: #0284c7; border: none; font-weight: bold; cursor: pointer; }
   button:hover { opacity: 0.9; }
   .btn-purple { background: #7c3aed; } .btn-red { background: #dc2626; } .btn-orange { background: #d97706; }
@@ -101,11 +101,15 @@
     </div>
   </div>
 
-  <div class="sq-box" style="border-color:#0284c7; height:500px;">
+  <div class="sq-box" style="border-color:#0284c7; height:540px;">
     <div>
       <div class="box-title"><span style="color:#38bdf8;">Box 2: Free Outreach (WhatsApp &amp; Email Scraper)</span><span style="font-size:11px; color:#22c55e;">Zero Cost</span></div>
       <label>Message Template (Leave blank for AUTO-JOB message, or use {name}, {job}, {city})</label>
       <textarea id="outreachTpl" rows="2" style="margin-bottom:8px;" placeholder="Leave blank to auto-write based on their job, or type: Hi {name}, we help {job} teams in {city}..."></textarea>
+      <div class="row">
+        <div class="col"><label>Private API Worker URL</label><input type="url" id="apiWorkerUrl" placeholder="https://your-worker.example.workers.dev"></div>
+        <div class="col" style="max-width:90px;"><label>&nbsp;</label><button class="btn-gray" onclick="saveApiWorkerUrl()">Save URL</button></div>
+      </div>
       <div class="row">
         <div class="col"><label>Textbelt API Key</label><input type="text" id="textbeltKey" value="textbelt" autocomplete="off"></div>
         <div class="col"><label>Test Phone Number</label><input type="tel" id="textbeltPhone" placeholder="+1 555 555 0123" autocomplete="tel"></div>
@@ -195,7 +199,7 @@
     else document.getElementById("licError").innerText = "Invalid License Key for this Hardware Code.";
   }
 
-  const TELEGRAM_NOTIFY_ENDPOINT = "";
+  const API_WORKER_STORAGE_KEY = "usa_directory_api_worker_url";
   const mirrors = ["https://" + "overpass-api.de/api/interpreter", "https://" + "maps.mail.ru/osm/tools/overpass/api/interpreter"];
   let savedRecords = JSON.parse(localStorage.getItem("usa_extracted_records_v2") || "[]");
   let seenPhones = new Set(savedRecords.map(r => (r.phone || "").replace(/\D/g, "")));
@@ -211,9 +215,10 @@
   }
 
   async function notifyTelegram(event, details = "") {
-    if (!TELEGRAM_NOTIFY_ENDPOINT) return false;
+    const endpoint = getApiWorkerUrl();
+    if (!endpoint) return false;
     try {
-      const response = await fetch(TELEGRAM_NOTIFY_ENDPOINT, {
+      const response = await fetch(`${endpoint}/notify`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ event, details })
@@ -443,6 +448,35 @@
     window.open(`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Quick question for " + name)}&body=${encodeURIComponent(buildOutreachMsg(name, city, cat))}`, "_blank");
   }
 
+  function getApiWorkerUrl() {
+    return (localStorage.getItem(API_WORKER_STORAGE_KEY) || "").replace(/\/+$/, "");
+  }
+
+  function saveApiWorkerUrl() {
+    const input = document.getElementById("apiWorkerUrl");
+    const value = input.value.trim().replace(/\/+$/, "");
+    if (!value) {
+      localStorage.removeItem(API_WORKER_STORAGE_KEY);
+      log("Private API Worker URL cleared.");
+      return;
+    }
+
+    let url;
+    try {
+      url = new URL(value);
+    } catch {
+      log("Enter a valid HTTPS Worker URL.");
+      return;
+    }
+    if (url.protocol !== "https:" || url.pathname !== "/" || url.search || url.hash || url.username || url.password) {
+      log("Worker URL must be an HTTPS origin without a path, query, or credentials.");
+      return;
+    }
+    localStorage.setItem(API_WORKER_STORAGE_KEY, url.origin);
+    input.value = url.origin;
+    log("Private API Worker URL saved in this browser.");
+  }
+
   function escapeConsoleText(value) {
     return String(value).replace(/[&<>"]/g, ch => ({
       "&": "&amp;",
@@ -521,7 +555,9 @@
     entry.checking = true;
     renderSmsDeliveryLog();
     try {
-      const response = await fetch(`https://textbelt.com/status/${encodeURIComponent(entry.textId)}`);
+      const endpoint = getApiWorkerUrl();
+      if (!endpoint) throw new Error("Set the Private API Worker URL before checking delivery.");
+      const response = await fetch(`${endpoint}/status/${encodeURIComponent(entry.textId)}`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
       if (!data.status) throw new Error("Textbelt did not return a delivery status.");
@@ -536,7 +572,7 @@
   }
 
   async function notifySmsSummary(entry) {
-    if (!TELEGRAM_NOTIFY_ENDPOINT) {
+    if (!getApiWorkerUrl()) {
       log("Telegram SMS summary not sent: no notification backend is configured.");
       return;
     }
@@ -554,10 +590,17 @@
       return;
     }
 
+    const endpoint = getApiWorkerUrl();
+    if (!endpoint) {
+      setTextbeltStatus(false, "Configure the Private API Worker URL before sending.");
+      log("SMS not sent: configure the Private API Worker URL first.");
+      return;
+    }
+
     button.disabled = true;
     const message = buildOutreachMsg("there", "your area", "General");
     try {
-      const response = await fetch("https://textbelt.com/text", {
+      const response = await fetch(`${endpoint}/text`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone, message, key })
@@ -569,7 +612,7 @@
         data = { success: false, error: `Textbelt returned a non-JSON response (HTTP ${response.status}).` };
       }
       log(`Textbelt response (HTTP ${response.status}): ${escapeConsoleText(JSON.stringify(data))}`);
-      if (data.success === true) {
+      if (response.ok && data.success === true) {
         setTextbeltStatus(true, `SMS sent to Textbelt. ${data.textId ? `Text ID: ${data.textId}` : ""}`);
         const entry = addSmsDeliveryEntry(phone, "Sent", data.textId);
         await notifySmsSummary(entry);
@@ -808,6 +851,7 @@
     const stSel = document.getElementById("stateSelect");
     Object.keys(usaDatabase).forEach(st => stSel.add(new Option(st, st)));
     stSel.value = "Texas"; loadCities(); updateStats();
+    document.getElementById("apiWorkerUrl").value = getApiWorkerUrl();
     if (savedRecords.length > 0) { renderRawTable(); sortAndCleanNumbers(); renderEmailList(); }
     void notifyTelegram("site_opened");
   }
@@ -821,6 +865,36 @@
     document.getElementById("startCityNum").value = 1;
   }
 
+  function addOverpassResults(data, state, cityObj, keyword) {
+    const kw = keyword.trim().toLowerCase();
+    let newCount = 0;
+    (data.elements || []).forEach(el => {
+      const t = el.tags || {}, phone = t.phone || t["contact:phone"], name = t.name || "Listed Contact";
+      const cat = t.office || t.craft || t.amenity || t.shop || "General";
+      const address = [t["addr:housenumber"], t["addr:street"], t["addr:postcode"]].filter(Boolean).join(" ") || t["addr:full"] || "N/A";
+      const website = t.website || t["contact:website"] || t.url || "N/A"; const osmEmail = (t.email || t["contact:email"] || "").toLowerCase();
+      if (kw && !cat.toLowerCase().includes(kw) && !name.toLowerCase().includes(kw)) return;
+      if (phone) {
+        const digits = phone.replace(/\D/g, "");
+        if (digits && !seenPhones.has(digits)) {
+          seenPhones.add(digits);
+          newCount++;
+          const v = validateUSPhone(phone);
+          savedRecords.push({
+            name, phone: v.formatted, status: v.status, cat, address,
+            zip: t["addr:postcode"] || "", website, email: osmEmail,
+            wa: (t["contact:whatsapp"] || t.whatsapp || "").trim(),
+            tg: (t["contact:telegram"] || t.telegram || "").trim(),
+            ig: (t["contact:instagram"] || t.instagram || "").trim(),
+            fb: (t["contact:facebook"] || t.facebook || "").trim(),
+            city: cityObj.name, state
+          });
+        }
+      }
+    });
+    return newCount;
+  }
+
   async function extractCity(state, cityObj, keyword, radius, mode, prefix = "") {
     let filterTag = '["phone"]';
     if (mode === "professionals") filterTag = '["office"~"lawyer|estate_agent|insurance|accountant|financial|consultant|therapist|doctor|architect"]["phone"]';
@@ -831,27 +905,31 @@
       try {
         const res = await fetch(mirrors[m], { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "data=" + encodeURIComponent(query) });
         if (!res.ok) { lastFailure = `HTTP ${res.status}`; continue; }
-        const data = await res.json(), kw = keyword.trim().toLowerCase(); let newCount = 0;
-        (data.elements || []).forEach(el => {
-          const t = el.tags || {}, phone = t.phone || t["contact:phone"], name = t.name || "Listed Contact";
-          const cat = t.office || t.craft || t.amenity || t.shop || "General";
-          const address = [t["addr:housenumber"], t["addr:street"], t["addr:postcode"]].filter(Boolean).join(" ") || t["addr:full"] || "N/A";
-          const website = t.website || t["contact:website"] || t.url || "N/A"; const osmEmail = (t.email || t["contact:email"] || "").toLowerCase();
-          if (kw && !cat.toLowerCase().includes(kw) && !name.toLowerCase().includes(kw)) return;
-          if (phone) {
-            const digits = phone.replace(/\D/g, "");
-            if (digits && !seenPhones.has(digits)) { seenPhones.add(digits); newCount++; const v = validateUSPhone(phone); const pubWa = (t["contact:whatsapp"] || t.whatsapp || "").trim();
-            const pubTg = (t["contact:telegram"] || t.telegram || "").trim();
-            const pubIg = (t["contact:instagram"] || t.instagram || "").trim();
-            const pubFb = (t["contact:facebook"] || t.facebook || "").trim();
-            savedRecords.push({ name, phone: v.formatted, status: v.status, cat, address, zip: t["addr:postcode"]||"", website, email: osmEmail, wa: pubWa, tg: pubTg, ig: pubIg, fb: pubFb, city: cityObj.name, state }); }
-          }
-        });
-        log(prefix + `${cityObj.name}: +${newCount} numbers`); return;
+        const newCount = addOverpassResults(await res.json(), state, cityObj, keyword);
+        log(prefix + `${cityObj.name}: +${newCount} numbers`);
+        return;
       } catch (err) {
         lastFailure = err instanceof TypeError ? "Network error or request blocked by the browser" : "Invalid response from Overpass";
       }
     }
+
+    const endpoint = getApiWorkerUrl();
+    if (endpoint) {
+      try {
+        const res = await fetch(`${endpoint}/overpass`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query })
+        });
+        if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
+        const newCount = addOverpassResults(await res.json(), state, cityObj, keyword);
+        log(prefix + `${cityObj.name}: +${newCount} numbers (via Worker fallback)`);
+        return;
+      } catch (err) {
+        lastFailure = `Worker fallback failed (${err.message || "network error"})`;
+      }
+    }
+
     log(`<span style='color:#f87171'>${prefix}${cityObj.name}: scan failed (${lastFailure}).</span>`);
   }
 
