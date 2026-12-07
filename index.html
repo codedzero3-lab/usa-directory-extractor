@@ -101,8 +101,12 @@
   <div class="sq-box" style="border-color:#0284c7; height:540px;">
     <div>
       <div class="box-title"><span style="color:#38bdf8;">Box 2: Free Outreach (WhatsApp &amp; Email Scraper)</span><span style="font-size:11px; color:#22c55e;">Zero Cost</span></div>
-      <label>Message Template (Leave blank for AUTO-JOB message, or use {name}, {job}, {city})</label>
+      <label>Message Template (Leave blank for AUTO-JOB message, or use {name}, {job}, {city}, {reply})</label>
       <textarea id="outreachTpl" rows="2" style="margin-bottom:8px;" placeholder="Leave blank to auto-write based on their job, or type: Hi {name}, we help {job} teams in {city}..."></textarea>
+      <div style="margin:5px 0;">
+        <label for="replyBackPhone">Reply-Back Phone Number</label>
+        <input id="replyBackPhone" type="tel" placeholder="+1 (555) 123-4567" autocomplete="tel" oninput="saveReplyBackPhone()">
+      </div>
       <div style="margin:5px 0;">
         <label>One-Click WhatsApp &amp; Native SMS Outreach Queue (<span id="outreachQueueCount">0</span>)</label>
         <div class="row">
@@ -193,6 +197,7 @@
 
   const OUTREACH_SENT_STORAGE_KEY = "usa_outreach_sent_contacts_v1";
   const OUTREACH_MANUAL_STORAGE_KEY = "usa_outreach_manual_contacts_v1";
+  const REPLY_BACK_PHONE_STORAGE_KEY = "usa_reply_back_phone_v1";
   const mirrors = ["https://" + "overpass-api.de/api/interpreter", "https://" + "maps.mail.ru/osm/tools/overpass/api/interpreter"];
   let savedRecords = JSON.parse(localStorage.getItem("usa_extracted_records_v2") || "[]");
   let seenPhones = new Set(savedRecords.map(r => (r.phone || "").replace(/\D/g, "")));
@@ -372,14 +377,21 @@
       const whatsapp = document.createElement("button");
       whatsapp.className = "btn-green";
       whatsapp.textContent = "WhatsApp";
+      whatsapp.title = "Open WhatsApp Web in the reusable WhatsApp tab";
       whatsapp.disabled = !isReachablePhone(contact);
       whatsapp.addEventListener("click", () => openOutreachChannel(contact, "whatsapp"));
+      const whatsappApp = document.createElement("button");
+      whatsappApp.className = "btn-gray";
+      whatsappApp.textContent = "WhatsApp App";
+      whatsappApp.title = "Open this chat in the WhatsApp desktop app";
+      whatsappApp.disabled = !isReachablePhone(contact);
+      whatsappApp.addEventListener("click", () => openOutreachChannel(contact, "whatsapp_app"));
       const sms = document.createElement("button");
       sms.className = "btn-blue";
       sms.textContent = "SMS";
       sms.disabled = !isReachablePhone(contact);
       sms.addEventListener("click", () => openOutreachChannel(contact, "sms"));
-      actions.append(whatsapp, sms);
+      actions.append(whatsapp, whatsappApp, sms);
 
       if (clickedOutreachContacts.has(getOutreachContactKey(contact))) {
         const sent = document.createElement("span");
@@ -410,11 +422,20 @@
     }
     const message = buildOutreachMsg(contact.name, contact.city, contact.cat);
 
-    if (channel === "whatsapp") {
+    if (channel === "whatsapp" || channel === "whatsapp_app") {
       const internationalDigits = digits.length === 10 ? `1${digits}` : digits;
-      window.open(`https://wa.me/${internationalDigits}?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
+      if (channel === "whatsapp") {
+        window.open(`https://web.whatsapp.com/send?phone=${internationalDigits}&text=${encodeURIComponent(message)}`, "whatsapp_web");
+      } else {
+        const appLink = document.createElement("a");
+        appLink.href = `whatsapp://send?phone=${internationalDigits}&text=${encodeURIComponent(message)}`;
+        appLink.style.display = "none";
+        document.body.appendChild(appLink);
+        appLink.click();
+        appLink.remove();
+      }
       markOutreachContactClicked(contact);
-      log(`WhatsApp outreach opened for ${contact.name || "contact"}.`);
+      log(`${channel === "whatsapp" ? "WhatsApp Web" : "WhatsApp App"} outreach opened for ${contact.name || "contact"}.`);
       return;
     }
 
@@ -452,6 +473,17 @@
     input.value = "";
     renderOutreachQueue();
     log("Manual test number added to the outreach queue.");
+  }
+
+  function saveReplyBackPhone() {
+    const input = document.getElementById("replyBackPhone");
+    const phone = input.value.trim();
+    try {
+      if (phone) localStorage.setItem(REPLY_BACK_PHONE_STORAGE_KEY, phone);
+      else localStorage.removeItem(REPLY_BACK_PHONE_STORAGE_KEY);
+    } catch (error) {
+      log(`Could not save the reply-back phone number: ${error.message}`);
+    }
   }
 
     function getFilteredSorted() {
@@ -558,10 +590,16 @@
     const profile = detectJobProfile(cat, name);
     const customTpl = document.getElementById("outreachTpl").value.trim();
     const tpl = customTpl || profile.autoMsg;
-    return tpl
+    const replyPhone = document.getElementById("replyBackPhone").value.trim();
+    const hasReplyPlaceholder = /\{reply\}/i.test(tpl);
+    const message = tpl
       .replace(/\{name\}/gi, name || "there")
       .replace(/\{city\}/gi, city || "your area")
-      .replace(/\{job\}/gi, profile.label);
+      .replace(/\{job\}/gi, profile.label)
+      .replace(/\{reply\}/gi, replyPhone);
+    return replyPhone && !hasReplyPlaceholder
+      ? `${message}\n\nReply back to me at: ${replyPhone}`
+      : message;
   }
 
   function openWhatsAppWeb(phoneOrWa, name, city, cat) {
@@ -796,8 +834,7 @@
   }
 
   function init() {
-    localStorage.removeItem("usa_directory_api_worker_url");
-    localStorage.removeItem("usa_directory_api_worker_token");
+    document.getElementById("replyBackPhone").value = localStorage.getItem(REPLY_BACK_PHONE_STORAGE_KEY) || "";
     const stSel = document.getElementById("stateSelect");
     Object.keys(usaDatabase).forEach(st => stSel.add(new Option(st, st)));
     stSel.value = "Texas"; loadCities(); updateStats();
