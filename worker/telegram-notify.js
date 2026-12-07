@@ -21,7 +21,7 @@ function corsHeaders(origin) {
   return {
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type",
     "Vary": "Origin"
   };
 }
@@ -103,7 +103,7 @@ async function sendTelegram(payload, env, origin) {
 async function sendTextbelt(payload, env, origin) {
   const phone = String(payload?.phone || "").trim();
   const message = String(payload?.message || "").trim();
-  const key = env.TEXTBELT_API_KEY || String(payload?.key || "").trim();
+  const key = String(payload?.key || "").trim();
   if (!phone || !message || !key) {
     return jsonResponse({ success: false, error: "Phone, message, and Textbelt API key are required" }, 400, origin);
   }
@@ -183,6 +183,12 @@ export default {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
       return jsonResponse({ ok: true }, 200, ALLOWED_ORIGIN);
+    }
+    if (!env.API_WORKER_TOKEN) {
+      return jsonResponse({ ok: false, error: "Worker access is not configured" }, 503, ALLOWED_ORIGIN);
+    }
+    if (request.headers.get("Authorization") !== `Bearer ${env.API_WORKER_TOKEN}`) {
+      return jsonResponse({ ok: false, error: "Unauthorized" }, 401, ALLOWED_ORIGIN);
     }
 
     let route;

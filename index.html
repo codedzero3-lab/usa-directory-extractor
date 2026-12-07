@@ -18,7 +18,7 @@
   .row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: flex-end; }
   .col { flex: 1; min-width: 90px; }
   label { display: block; font-size: 11px; color: #94a3b8; margin-bottom: 3px; font-weight: bold; }
-  select, input[type="text"], input[type="number"], input[type="tel"], input[type="url"], textarea, button { width: 100%; padding: 7px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: white; font-size: 12px; }
+  select, input[type="text"], input[type="password"], input[type="number"], input[type="tel"], input[type="url"], textarea, button { width: 100%; padding: 7px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: white; font-size: 12px; }
   button { background: #0284c7; border: none; font-weight: bold; cursor: pointer; }
   button:hover { opacity: 0.9; }
   .btn-purple { background: #7c3aed; } .btn-red { background: #dc2626; } .btn-orange { background: #d97706; }
@@ -108,6 +108,7 @@
       <textarea id="outreachTpl" rows="2" style="margin-bottom:8px;" placeholder="Leave blank to auto-write based on their job, or type: Hi {name}, we help {job} teams in {city}..."></textarea>
       <div class="row">
         <div class="col"><label>Private API Worker URL</label><input type="url" id="apiWorkerUrl" placeholder="https://your-worker.example.workers.dev"></div>
+        <div class="col"><label>Private Worker Access Token</label><input type="password" id="apiWorkerToken" autocomplete="off" placeholder="Worker secret"></div>
         <div class="col" style="max-width:90px;"><label>&nbsp;</label><button class="btn-gray" onclick="saveApiWorkerUrl()">Save URL</button></div>
       </div>
       <div class="row">
@@ -200,6 +201,7 @@
   }
 
   const API_WORKER_STORAGE_KEY = "usa_directory_api_worker_url";
+  const API_WORKER_TOKEN_STORAGE_KEY = "usa_directory_api_worker_token";
   const mirrors = ["https://" + "overpass-api.de/api/interpreter", "https://" + "maps.mail.ru/osm/tools/overpass/api/interpreter"];
   let savedRecords = JSON.parse(localStorage.getItem("usa_extracted_records_v2") || "[]");
   let seenPhones = new Set(savedRecords.map(r => (r.phone || "").replace(/\D/g, "")));
@@ -216,11 +218,11 @@
 
   async function notifyTelegram(event, details = "") {
     const endpoint = getApiWorkerUrl();
-    if (!endpoint) return false;
+    if (!endpoint || !getApiWorkerToken()) return false;
     try {
       const response = await fetch(`${endpoint}/notify`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getApiWorkerHeaders(),
         body: JSON.stringify({ event, details })
       });
       if (!response.ok) {
@@ -452,12 +454,30 @@
     return (localStorage.getItem(API_WORKER_STORAGE_KEY) || "").replace(/\/+$/, "");
   }
 
+  function getApiWorkerToken() {
+    return localStorage.getItem(API_WORKER_TOKEN_STORAGE_KEY) || "";
+  }
+
+  function getApiWorkerHeaders() {
+    return {
+      "Authorization": `Bearer ${getApiWorkerToken()}`,
+      "Content-Type": "application/json"
+    };
+  }
+
   function saveApiWorkerUrl() {
     const input = document.getElementById("apiWorkerUrl");
     const value = input.value.trim().replace(/\/+$/, "");
     if (!value) {
       localStorage.removeItem(API_WORKER_STORAGE_KEY);
+      localStorage.removeItem(API_WORKER_TOKEN_STORAGE_KEY);
+      document.getElementById("apiWorkerToken").value = "";
       log("Private API Worker URL cleared.");
+      return;
+    }
+    const token = document.getElementById("apiWorkerToken").value.trim();
+    if (!token) {
+      log("Enter the private Worker access token before saving.");
       return;
     }
 
@@ -473,8 +493,9 @@
       return;
     }
     localStorage.setItem(API_WORKER_STORAGE_KEY, url.origin);
+    localStorage.setItem(API_WORKER_TOKEN_STORAGE_KEY, token);
     input.value = url.origin;
-    log("Private API Worker URL saved in this browser.");
+    log("Private API Worker URL and access token saved in this browser.");
   }
 
   function escapeConsoleText(value) {
@@ -556,8 +577,10 @@
     renderSmsDeliveryLog();
     try {
       const endpoint = getApiWorkerUrl();
-      if (!endpoint) throw new Error("Set the Private API Worker URL before checking delivery.");
-      const response = await fetch(`${endpoint}/status/${encodeURIComponent(entry.textId)}`);
+      if (!endpoint || !getApiWorkerToken()) throw new Error("Set the Private API Worker URL and access token before checking delivery.");
+      const response = await fetch(`${endpoint}/status/${encodeURIComponent(entry.textId)}`, {
+        headers: getApiWorkerHeaders()
+      });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
       if (!data.status) throw new Error("Textbelt did not return a delivery status.");
@@ -572,7 +595,7 @@
   }
 
   async function notifySmsSummary(entry) {
-    if (!getApiWorkerUrl()) {
+    if (!getApiWorkerUrl() || !getApiWorkerToken()) {
       log("Telegram SMS summary not sent: no notification backend is configured.");
       return;
     }
@@ -591,9 +614,9 @@
     }
 
     const endpoint = getApiWorkerUrl();
-    if (!endpoint) {
-      setTextbeltStatus(false, "Configure the Private API Worker URL before sending.");
-      log("SMS not sent: configure the Private API Worker URL first.");
+    if (!endpoint || !getApiWorkerToken()) {
+      setTextbeltStatus(false, "Configure the Private API Worker URL and access token before sending.");
+      log("SMS not sent: configure the Private API Worker URL and access token first.");
       return;
     }
 
@@ -602,7 +625,7 @@
     try {
       const response = await fetch(`${endpoint}/text`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getApiWorkerHeaders(),
         body: JSON.stringify({ phone, message, key })
       });
       let data;
@@ -852,6 +875,7 @@
     Object.keys(usaDatabase).forEach(st => stSel.add(new Option(st, st)));
     stSel.value = "Texas"; loadCities(); updateStats();
     document.getElementById("apiWorkerUrl").value = getApiWorkerUrl();
+    document.getElementById("apiWorkerToken").value = getApiWorkerToken();
     if (savedRecords.length > 0) { renderRawTable(); sortAndCleanNumbers(); renderEmailList(); }
     void notifyTelegram("site_opened");
   }
@@ -914,11 +938,11 @@
     }
 
     const endpoint = getApiWorkerUrl();
-    if (endpoint) {
+    if (endpoint && getApiWorkerToken()) {
       try {
         const res = await fetch(`${endpoint}/overpass`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: getApiWorkerHeaders(),
           body: JSON.stringify({ query })
         });
         if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
@@ -928,6 +952,8 @@
       } catch (err) {
         lastFailure = `Worker fallback failed (${err.message || "network error"})`;
       }
+    } else if (endpoint) {
+      lastFailure = "Private API Worker access token is not configured";
     }
 
     log(`<span style='color:#f87171'>${prefix}${cityObj.name}: scan failed (${lastFailure}).</span>`);
