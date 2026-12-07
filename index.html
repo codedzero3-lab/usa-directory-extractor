@@ -23,17 +23,14 @@
   button:hover { opacity: 0.9; }
   .btn-purple { background: #7c3aed; } .btn-red { background: #dc2626; } .btn-orange { background: #d97706; }
   .btn-green { background: #16a34a; } .btn-teal { background: #0d9488; } .btn-blue { background: #2563eb; } .btn-gray { background: #475569; }
-  .sms-status { display: none; margin-top: 5px; padding: 5px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; }
-  .sms-status.success { display: block; color: #86efac; background: #052e16; border: 1px solid #16a34a; }
-  .sms-status.failure { display: block; color: #fca5a5; background: #450a0a; border: 1px solid #dc2626; }
-  .sms-send-action { display: flex; align-items: center; gap: 6px; }
-  .sms-send-action button { width: auto; min-width: 64px; }
-  .sms-send-action .sms-status { flex: 1; }
-  .sms-log { max-height: 84px; overflow-y: auto; padding: 5px 8px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; font-size: 11px; }
-  .sms-log-entry { padding: 5px 0; border-bottom: 1px solid #1e293b; }
-  .sms-log-entry:last-child { border-bottom: 0; }
-  .sms-log-actions { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
-  .sms-log-actions button { width: auto; padding: 3px 7px; font-size: 10px; }
+  .outreach-queue { max-height: 136px; overflow-y: auto; padding: 5px 8px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; font-size: 11px; }
+  .outreach-contact { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid #1e293b; }
+  .outreach-contact:last-child { border-bottom: 0; }
+  .outreach-contact-info { min-width: 0; overflow-wrap: anywhere; }
+  .outreach-contact-meta { color: #94a3b8; font-size: 10px; }
+  .outreach-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .outreach-actions button { width: auto; padding: 4px 7px; font-size: 10px; }
+  .outreach-sent { color: #86efac; font-size: 10px; white-space: nowrap; }
   #console { background: #020617; color: #22c55e; font-family: Consolas, monospace; padding: 8px; height: 95px; overflow-y: auto; border-radius: 6px; font-size: 11.5px; border: 1px solid #334155; }
   .table-wrap { flex: 1; overflow: auto; border: 1px solid #334155; border-radius: 6px; background: #0f172a; }
   table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
@@ -106,19 +103,13 @@
       <div class="box-title"><span style="color:#38bdf8;">Box 2: Free Outreach (WhatsApp &amp; Email Scraper)</span><span style="font-size:11px; color:#22c55e;">Zero Cost</span></div>
       <label>Message Template (Leave blank for AUTO-JOB message, or use {name}, {job}, {city})</label>
       <textarea id="outreachTpl" rows="2" style="margin-bottom:8px;" placeholder="Leave blank to auto-write based on their job, or type: Hi {name}, we help {job} teams in {city}..."></textarea>
-      <div class="row">
-        <div class="col"><label>Private API Worker URL</label><input type="url" id="apiWorkerUrl" placeholder="https://your-worker.example.workers.dev"></div>
-        <div class="col"><label>Private Worker Access Token</label><input type="password" id="apiWorkerToken" autocomplete="off" placeholder="Worker secret"></div>
-        <div class="col" style="max-width:90px;"><label>&nbsp;</label><button class="btn-gray" onclick="saveApiWorkerUrl()">Save URL</button></div>
-      </div>
-      <div class="row">
-        <div class="col"><label>Textbelt API Key</label><input type="text" id="textbeltKey" value="textbelt" autocomplete="off"></div>
-        <div class="col"><label>Test Phone Number</label><input type="tel" id="textbeltPhone" placeholder="+1 555 555 0123" autocomplete="tel"></div>
-        <div class="col" style="max-width:260px;"><label>&nbsp;</label><div class="sms-send-action"><button class="btn-green" id="textbeltSendButton" onclick="sendTextbeltSms()">Send</button><div id="textbeltSendStatus" class="sms-status" role="status" aria-live="polite"></div></div></div>
-      </div>
       <div style="margin:5px 0;">
-        <label>SMS Delivery Log (<span id="smsLogCount">0</span>)</label>
-        <div id="smsDeliveryLog" class="sms-log" aria-live="polite">No SMS messages sent yet.</div>
+        <label>One-Click WhatsApp &amp; Native SMS Outreach Queue (<span id="outreachQueueCount">0</span>)</label>
+        <div class="row">
+          <div class="col"><input id="manualOutreachPhone" type="tel" placeholder="Manual phone number test" autocomplete="tel"></div>
+          <div class="col" style="max-width:110px;"><button class="btn-gray" onclick="addManualOutreachContact()">Add Number</button></div>
+        </div>
+        <div id="outreachQueue" class="outreach-queue" aria-live="polite">No contacts with phone numbers yet.</div>
       </div>
       <div class="row">
         <div class="col"><button class="btn-purple" onclick="scrapeWebsiteEmails()">Scan Box 4 Websites for Emails</button></div>
@@ -200,13 +191,14 @@
     else document.getElementById("licError").innerText = "Invalid License Key for this Hardware Code.";
   }
 
-  const API_WORKER_STORAGE_KEY = "usa_directory_api_worker_url";
-  const API_WORKER_TOKEN_STORAGE_KEY = "usa_directory_api_worker_token";
+  const OUTREACH_SENT_STORAGE_KEY = "usa_outreach_sent_contacts_v1";
+  const OUTREACH_MANUAL_STORAGE_KEY = "usa_outreach_manual_contacts_v1";
   const mirrors = ["https://" + "overpass-api.de/api/interpreter", "https://" + "maps.mail.ru/osm/tools/overpass/api/interpreter"];
   let savedRecords = JSON.parse(localStorage.getItem("usa_extracted_records_v2") || "[]");
   let seenPhones = new Set(savedRecords.map(r => (r.phone || "").replace(/\D/g, "")));
   let sortedValidRecords = [], stopBatch = false, pauseBatch = false, isScanning = false, stopEmailScan = false;
-  let smsDeliveryEntries = [], smsDeliveryNextId = 0;
+  let clickedOutreachContacts = new Set(loadOutreachStorage(OUTREACH_SENT_STORAGE_KEY).filter(key => typeof key === "string"));
+  let manualOutreachContacts = loadOutreachStorage(OUTREACH_MANUAL_STORAGE_KEY).filter(contact => contact && typeof contact.phone === "string");
 
   function setScanStatus(stateText, color) {
     const badge = document.getElementById("scanStatusBadge");
@@ -216,24 +208,17 @@
     badge.innerHTML = `Status: <b>${stateText}</b>`;
   }
 
-  async function notifyTelegram(event, details = "") {
-    const endpoint = getApiWorkerUrl();
-    if (!endpoint || !getApiWorkerToken()) return false;
+  function loadOutreachStorage(key) {
+    const stored = localStorage.getItem(key);
+    if (!stored) return [];
     try {
-      const response = await fetch(`${endpoint}/notify`, {
-        method: "POST",
-        headers: getApiWorkerHeaders(),
-        body: JSON.stringify({ event, details })
-      });
-      if (!response.ok) {
-        log("Telegram notification could not be delivered.");
-        return false;
-      }
-      return true;
-    } catch (err) {
-      log("Telegram notification service is unavailable.");
-      return false;
+      const value = JSON.parse(stored);
+      if (Array.isArray(value)) return value;
+    } catch (error) {
+      log(`Could not read outreach data from this browser: ${error.message}`);
     }
+    log("Outreach data in this browser has an invalid format and was ignored.");
+    return [];
   }
 
   function togglePausePlay() {
@@ -321,6 +306,152 @@
       tbody.insertAdjacentHTML("afterbegin", `<tr><td>${r.name}</td><td><b>${r.phone}</b></td><td style="color:${c};">${check.valid ? "Valid" : "Bad"}</td><td style="color:#93c5fd;">${getDefaultCarrierLabel(r.phone)}</td><td>${r.address || "—"}</td><td>${formatWebLink(r.website)}</td><td>${r.city}</td></tr>`);
     });
     document.getElementById("rawCount").innerText = savedRecords.length;
+    renderOutreachQueue();
+  }
+
+  function getOutreachPhoneDigits(contact) {
+    return String(contact.phone || "").replace(/\D/g, "");
+  }
+
+  function isReachablePhone(contact) {
+    const length = getOutreachPhoneDigits(contact).length;
+    return length >= 7 && length <= 15;
+  }
+
+  function getOutreachContactKey(contact) {
+    return [
+      getOutreachPhoneDigits(contact),
+      String(contact.name || "").trim().toLowerCase(),
+      String(contact.city || "").trim().toLowerCase(),
+      String(contact.state || "").trim().toLowerCase()
+    ].join("|");
+  }
+
+  function getOutreachContacts() {
+    const contacts = new Map();
+    [...savedRecords, ...sortedValidRecords, ...manualOutreachContacts].forEach(contact => {
+      if (!contact || !String(contact.phone || "").trim()) return;
+      const key = getOutreachContactKey(contact);
+      if (!contacts.has(key)) contacts.set(key, contact);
+    });
+    return Array.from(contacts.values()).sort((a, b) =>
+      String(a.city || "").localeCompare(String(b.city || "")) ||
+      String(a.name || "").localeCompare(String(b.name || ""))
+    );
+  }
+
+  function renderOutreachQueue() {
+    const box = document.getElementById("outreachQueue");
+    const count = document.getElementById("outreachQueueCount");
+    if (!box || !count) return;
+    const contacts = getOutreachContacts();
+    count.textContent = contacts.length;
+    box.replaceChildren();
+    if (contacts.length === 0) {
+      box.textContent = "No contacts with phone numbers yet.";
+      return;
+    }
+
+    contacts.forEach(contact => {
+      const row = document.createElement("div");
+      row.className = "outreach-contact";
+      const info = document.createElement("div");
+      info.className = "outreach-contact-info";
+      const name = document.createElement("strong");
+      name.textContent = contact.name || "Contact";
+      const phone = document.createElement("div");
+      phone.textContent = contact.phone;
+      const meta = document.createElement("div");
+      meta.className = "outreach-contact-meta";
+      const job = detectJobProfile(contact.cat, contact.name).label;
+      meta.textContent = `${job} / ${[contact.city, contact.state].filter(Boolean).join(", ") || "Location unknown"}`;
+      info.append(name, phone, meta);
+
+      const actions = document.createElement("div");
+      actions.className = "outreach-actions";
+      const whatsapp = document.createElement("button");
+      whatsapp.className = "btn-green";
+      whatsapp.textContent = "WhatsApp";
+      whatsapp.disabled = !isReachablePhone(contact);
+      whatsapp.addEventListener("click", () => openOutreachChannel(contact, "whatsapp"));
+      const sms = document.createElement("button");
+      sms.className = "btn-blue";
+      sms.textContent = "SMS";
+      sms.disabled = !isReachablePhone(contact);
+      sms.addEventListener("click", () => openOutreachChannel(contact, "sms"));
+      actions.append(whatsapp, sms);
+
+      if (clickedOutreachContacts.has(getOutreachContactKey(contact))) {
+        const sent = document.createElement("span");
+        sent.className = "outreach-sent";
+        sent.textContent = "Sent ✓";
+        actions.appendChild(sent);
+      }
+      row.append(info, actions);
+      box.appendChild(row);
+    });
+  }
+
+  function markOutreachContactClicked(contact) {
+    clickedOutreachContacts.add(getOutreachContactKey(contact));
+    try {
+      localStorage.setItem(OUTREACH_SENT_STORAGE_KEY, JSON.stringify([...clickedOutreachContacts]));
+    } catch (error) {
+      log(`Could not save outreach status in this browser: ${error.message}`);
+    }
+    renderOutreachQueue();
+  }
+
+  function openOutreachChannel(contact, channel) {
+    const digits = getOutreachPhoneDigits(contact);
+    if (!isReachablePhone(contact)) {
+      log(`Cannot open ${channel === "whatsapp" ? "WhatsApp" : "SMS"} for ${contact.name || "contact"}: phone number is invalid.`);
+      return;
+    }
+    const message = buildOutreachMsg(contact.name, contact.city, contact.cat);
+
+    if (channel === "whatsapp") {
+      const internationalDigits = digits.length === 10 ? `1${digits}` : digits;
+      window.open(`https://wa.me/${internationalDigits}?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
+      markOutreachContactClicked(contact);
+      log(`WhatsApp outreach opened for ${contact.name || "contact"}.`);
+      return;
+    }
+
+    markOutreachContactClicked(contact);
+    const smsNumber = digits.length === 10 ? `+1${digits}` : `+${digits}`;
+    const smsLink = document.createElement("a");
+    smsLink.href = `sms:${smsNumber}?body=${encodeURIComponent(message)}`;
+    smsLink.target = "_blank";
+    smsLink.rel = "noopener noreferrer";
+    document.body.appendChild(smsLink);
+    smsLink.click();
+    smsLink.remove();
+    log(`Native SMS outreach opened for ${contact.name || "contact"}.`);
+  }
+
+  function addManualOutreachContact() {
+    const input = document.getElementById("manualOutreachPhone");
+    const phone = input.value.trim();
+    const digits = phone.replace(/\D/g, "");
+    if (digits.length < 7 || digits.length > 15) {
+      log("Enter a phone number containing 7 to 15 digits.");
+      return;
+    }
+    if (getOutreachContacts().some(contact => getOutreachPhoneDigits(contact) === digits)) {
+      log("That phone number is already in the outreach queue.");
+      return;
+    }
+    const contact = { name: "Manual test", phone, cat: "General", city: "Manual number", state: "" };
+    manualOutreachContacts.push(contact);
+    try {
+      localStorage.setItem(OUTREACH_MANUAL_STORAGE_KEY, JSON.stringify(manualOutreachContacts));
+    } catch (error) {
+      log(`Could not save the manual test number: ${error.message}`);
+    }
+    input.value = "";
+    renderOutreachQueue();
+    log("Manual test number added to the outreach queue.");
   }
 
     function getFilteredSorted() {
@@ -448,212 +579,6 @@
 
   function openFreeEmail(email, name, city, cat) {
     window.open(`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Quick question for " + name)}&body=${encodeURIComponent(buildOutreachMsg(name, city, cat))}`, "_blank");
-  }
-
-  function getApiWorkerUrl() {
-    return (localStorage.getItem(API_WORKER_STORAGE_KEY) || "").replace(/\/+$/, "");
-  }
-
-  function getApiWorkerToken() {
-    return localStorage.getItem(API_WORKER_TOKEN_STORAGE_KEY) || "";
-  }
-
-  function getApiWorkerHeaders() {
-    return {
-      "Authorization": `Bearer ${getApiWorkerToken()}`,
-      "Content-Type": "application/json"
-    };
-  }
-
-  function saveApiWorkerUrl() {
-    const input = document.getElementById("apiWorkerUrl");
-    const value = input.value.trim().replace(/\/+$/, "");
-    if (!value) {
-      localStorage.removeItem(API_WORKER_STORAGE_KEY);
-      localStorage.removeItem(API_WORKER_TOKEN_STORAGE_KEY);
-      document.getElementById("apiWorkerToken").value = "";
-      log("Private API Worker URL cleared.");
-      return;
-    }
-    const token = document.getElementById("apiWorkerToken").value.trim();
-    if (!token) {
-      log("Enter the private Worker access token before saving.");
-      return;
-    }
-
-    let url;
-    try {
-      url = new URL(value);
-    } catch {
-      log("Enter a valid HTTPS Worker URL.");
-      return;
-    }
-    if (url.protocol !== "https:" || url.pathname !== "/" || url.search || url.hash || url.username || url.password) {
-      log("Worker URL must be an HTTPS origin without a path, query, or credentials.");
-      return;
-    }
-    localStorage.setItem(API_WORKER_STORAGE_KEY, url.origin);
-    localStorage.setItem(API_WORKER_TOKEN_STORAGE_KEY, token);
-    input.value = url.origin;
-    log("Private API Worker URL and access token saved in this browser.");
-  }
-
-  function escapeConsoleText(value) {
-    return String(value).replace(/[&<>"]/g, ch => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      "\"": "&quot;"
-    })[ch]);
-  }
-
-  function setTextbeltStatus(success, message) {
-    const status = document.getElementById("textbeltSendStatus");
-    status.className = `sms-status ${success ? "success" : "failure"}`;
-    status.textContent = message;
-  }
-
-  function renderSmsDeliveryLog() {
-    const box = document.getElementById("smsDeliveryLog");
-    document.getElementById("smsLogCount").textContent = smsDeliveryEntries.length;
-    box.replaceChildren();
-    if (smsDeliveryEntries.length === 0) {
-      box.textContent = "No SMS messages sent yet.";
-      return;
-    }
-
-    smsDeliveryEntries.forEach(entry => {
-      const row = document.createElement("div");
-      row.className = "sms-log-entry";
-      const summary = document.createElement("div");
-      summary.textContent = `${entry.timestamp} | ${entry.phone} | ${entry.status} | textId: ${entry.textId || "—"}`;
-      row.appendChild(summary);
-      if (entry.error) {
-        const error = document.createElement("div");
-        error.style.color = "#fca5a5";
-        error.textContent = entry.error;
-        row.appendChild(error);
-      }
-
-      const actions = document.createElement("div");
-      actions.className = "sms-log-actions";
-      if (entry.status === "Sent") {
-        const checkButton = document.createElement("button");
-        checkButton.className = "btn-blue";
-        checkButton.textContent = entry.checking ? "Checking..." : "Check Delivery";
-        checkButton.disabled = entry.checking || !entry.textId;
-        checkButton.addEventListener("click", () => checkTextbeltDelivery(entry.id));
-        actions.appendChild(checkButton);
-
-        const delivery = document.createElement("span");
-        delivery.textContent = entry.deliveryStatus ? `Carrier: ${entry.deliveryStatus}` : "";
-        actions.appendChild(delivery);
-      }
-      row.appendChild(actions);
-      box.appendChild(row);
-    });
-  }
-
-  function addSmsDeliveryEntry(phone, status, textId, error = "") {
-    const entry = {
-      id: ++smsDeliveryNextId,
-      timestamp: new Date().toLocaleString(),
-      phone,
-      status,
-      textId: textId || "",
-      error,
-      deliveryStatus: "",
-      checking: false
-    };
-    smsDeliveryEntries.unshift(entry);
-    renderSmsDeliveryLog();
-    return entry;
-  }
-
-  async function checkTextbeltDelivery(entryId) {
-    const entry = smsDeliveryEntries.find(item => item.id === entryId);
-    if (!entry || !entry.textId || entry.checking) return;
-    entry.checking = true;
-    renderSmsDeliveryLog();
-    try {
-      const endpoint = getApiWorkerUrl();
-      if (!endpoint || !getApiWorkerToken()) throw new Error("Set the Private API Worker URL and access token before checking delivery.");
-      const response = await fetch(`${endpoint}/status/${encodeURIComponent(entry.textId)}`, {
-        headers: getApiWorkerHeaders()
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
-      if (!data.status) throw new Error("Textbelt did not return a delivery status.");
-      entry.deliveryStatus = String(data.status).toUpperCase();
-      log(`Textbelt delivery status for ${entry.textId}: ${escapeConsoleText(entry.deliveryStatus)}`);
-    } catch (error) {
-      log(`Delivery check failed for ${entry.textId}: ${escapeConsoleText(error.message || "Unknown error")}`);
-    } finally {
-      entry.checking = false;
-      renderSmsDeliveryLog();
-    }
-  }
-
-  async function notifySmsSummary(entry) {
-    if (!getApiWorkerUrl() || !getApiWorkerToken()) {
-      log("Telegram SMS summary not sent: no notification backend is configured.");
-      return;
-    }
-    const event = entry.status === "Sent" ? "sms_sent" : "sms_failed";
-    const details = `Phone: ${entry.phone}; status: ${entry.status}; textId: ${entry.textId || "N/A"}${entry.error ? `; error: ${entry.error}` : ""}`;
-    await notifyTelegram(event, details);
-  }
-
-  async function sendTextbeltSms() {
-    const phone = document.getElementById("textbeltPhone").value.trim();
-    const key = document.getElementById("textbeltKey").value.trim();
-    const button = document.getElementById("textbeltSendButton");
-    if (!phone || !key) {
-      log("Enter a test phone number and Textbelt API key before sending.");
-      return;
-    }
-
-    const endpoint = getApiWorkerUrl();
-    if (!endpoint || !getApiWorkerToken()) {
-      setTextbeltStatus(false, "Configure the Private API Worker URL and access token before sending.");
-      log("SMS not sent: configure the Private API Worker URL and access token first.");
-      return;
-    }
-
-    button.disabled = true;
-    const message = buildOutreachMsg("there", "your area", "General");
-    try {
-      const response = await fetch(`${endpoint}/text`, {
-        method: "POST",
-        headers: getApiWorkerHeaders(),
-        body: JSON.stringify({ phone, message, key })
-      });
-      let data;
-      try {
-        data = await response.json();
-      } catch {
-        data = { success: false, error: `Textbelt returned a non-JSON response (HTTP ${response.status}).` };
-      }
-      log(`Textbelt response (HTTP ${response.status}): ${escapeConsoleText(JSON.stringify(data))}`);
-      if (response.ok && data.success === true) {
-        setTextbeltStatus(true, `SMS sent to Textbelt. ${data.textId ? `Text ID: ${data.textId}` : ""}`);
-        const entry = addSmsDeliveryEntry(phone, "Sent", data.textId);
-        await notifySmsSummary(entry);
-      } else {
-        const error = data.error || `HTTP ${response.status}`;
-        setTextbeltStatus(false, `SMS failed: ${error}`);
-        const entry = addSmsDeliveryEntry(phone, "Failed", data.textId, error);
-        await notifySmsSummary(entry);
-      }
-    } catch (error) {
-      const errorMessage = error.message || "Unknown error";
-      setTextbeltStatus(false, `SMS failed: ${errorMessage}`);
-      const entry = addSmsDeliveryEntry(phone, "Failed", "", errorMessage);
-      log(`Textbelt request failed: ${escapeConsoleText(errorMessage)}`);
-      await notifySmsSummary(entry);
-    } finally {
-      button.disabled = false;
-    }
   }
 
     async function fetchWithTimeout(url, ms = 4500) {
@@ -871,13 +796,13 @@
   }
 
   function init() {
+    localStorage.removeItem("usa_directory_api_worker_url");
+    localStorage.removeItem("usa_directory_api_worker_token");
     const stSel = document.getElementById("stateSelect");
     Object.keys(usaDatabase).forEach(st => stSel.add(new Option(st, st)));
     stSel.value = "Texas"; loadCities(); updateStats();
-    document.getElementById("apiWorkerUrl").value = getApiWorkerUrl();
-    document.getElementById("apiWorkerToken").value = getApiWorkerToken();
     if (savedRecords.length > 0) { renderRawTable(); sortAndCleanNumbers(); renderEmailList(); }
-    void notifyTelegram("site_opened");
+    renderOutreachQueue();
   }
 
   function loadCities() {
@@ -937,31 +862,11 @@
       }
     }
 
-    const endpoint = getApiWorkerUrl();
-    if (endpoint && getApiWorkerToken()) {
-      try {
-        const res = await fetch(`${endpoint}/overpass`, {
-          method: "POST",
-          headers: getApiWorkerHeaders(),
-          body: JSON.stringify({ query })
-        });
-        if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-        const newCount = addOverpassResults(await res.json(), state, cityObj, keyword);
-        log(prefix + `${cityObj.name}: +${newCount} numbers (via Worker fallback)`);
-        return;
-      } catch (err) {
-        lastFailure = `Worker fallback failed (${err.message || "network error"})`;
-      }
-    } else if (endpoint) {
-      lastFailure = "Private API Worker access token is not configured";
-    }
-
     log(`<span style='color:#f87171'>${prefix}${cityObj.name}: scan failed (${lastFailure}).</span>`);
   }
 
   async function runOneCity() {
     stopBatch = false; pauseBatch = false; isScanning = true;
-    void notifyTelegram("city_scan", document.getElementById("citySelect").selectedOptions[0]?.text + ", " + document.getElementById("stateSelect").value);
     setScanStatus("Running", "#22c55e");
     const st = document.getElementById("stateSelect").value, idx = document.getElementById("citySelect").value;
     await extractCity(st, usaDatabase[st][idx], document.getElementById("keyword").value, document.getElementById("radiusSelect").value, document.getElementById("modeSelect").value);
@@ -972,7 +877,6 @@
 
   async function runWholeState() {
     stopBatch = false; pauseBatch = false; isScanning = true;
-    void notifyTelegram("state_scan", document.getElementById("stateSelect").value);
     const btn = document.getElementById("btnPausePlay");
     if (btn) { btn.innerText = "Pause"; btn.style.background = "#d97706"; }
     setScanStatus("Running", "#22c55e");
