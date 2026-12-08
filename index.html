@@ -19,6 +19,7 @@
   .square-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   @media (max-width: 1000px) { .square-grid { grid-template-columns: 1fr; } }
   .sq-box { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 14px; height: 375px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 4px 12px rgba(0,0,0,0.35); overflow: hidden; }
+  .console-box { height: 200px; max-height: 200px; min-height: 160px; }
   .box-title { font-size: 14px; font-weight: bold; color: #38bdf8; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
   .row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: flex-end; }
   .col { flex: 1; min-width: 90px; }
@@ -154,6 +155,14 @@
     </div>
   </div>
 
+  <div class="sq-box console-box">
+    <div class="box-title">
+      <span>Live Activity &amp; Debug Console</span>
+      <button class="btn-gray" style="width:auto; padding:5px 9px;" onclick="clearConsole()">Clear Console</button>
+    </div>
+    <div id="console" style="height:120px;">Ready! All 4 square panels are active.</div>
+  </div>
+
   <div class="sq-box" style="border-color:#16a34a; grid-column: 1 / -1; height: 420px;">
     <div class="box-title">
       <span style="color:#22c55e;">Box 4: Sorted Valid (<span id="validCount">0</span>)</span>
@@ -173,13 +182,6 @@
       <table><thead><tr><th>Name</th><th>Clean Phone</th><th>Carrier</th><th>Email</th><th>Web</th><th>City</th><th>Send</th></tr></thead><tbody id="sortedBody"></tbody></table>
     </div>
   </div>
-</div>
-<div class="sq-box" style="grid-column:1 / -1; height:auto; min-height:170px;">
-  <div class="box-title">
-    <span>Live Activity &amp; Debug Console</span>
-    <button class="btn-gray" style="width:auto; padding:5px 9px;" onclick="clearConsole()">Clear Console</button>
-  </div>
-  <div id="console" style="height:120px;">Ready! All 4 square panels are active.</div>
 </div>
 
 <script>
