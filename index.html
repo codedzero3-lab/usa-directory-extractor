@@ -11,6 +11,11 @@
   .title-wrap { display: flex; align-items: center; font-size: 17px; font-weight: bold; color: #38bdf8; }
   .mini-stats { display: flex; gap: 12px; font-size: 12px; }
   .mini-stat { background: #0f172a; padding: 5px 10px; border-radius: 6px; border: 1px solid #334155; }
+  .header-actions { display: flex; align-items: center; gap: 8px; }
+  .shutdown-button { width: auto; background: #dc2626; padding: 7px 11px; }
+  #shutdownOverlay { display: none; position: fixed; inset: 0; z-index: 10000; align-items: center; justify-content: center; padding: 24px; background: #0f172a; color: #f8fafc; text-align: center; }
+  #shutdownOverlay.visible { display: flex; }
+  #shutdownOverlay h1 { margin-bottom: 8px; color: #86efac; font-size: 24px; }
   .square-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   @media (max-width: 1000px) { .square-grid { grid-template-columns: 1fr; } }
   .sq-box { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 14px; height: 375px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 4px 12px rgba(0,0,0,0.35); overflow: hidden; }
@@ -44,12 +49,21 @@
 
 <div class="top-header">
   <div class="title-wrap"><img src='data:image/png;base64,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' style='width:28px; height:28px; border-radius:6px; margin-right:8px;'><span>USA Contact &amp; Directory Extractor Suite</span></div>
-  <div class="mini-stats"><div class="mini-stat" id="scanStatusBadge" style="border-color:#475569; color:#94a3b8;">Status: <b>Idle</b></div>
-    <div class="mini-stat">Saved: <b id="statTotal" style="color:#38bdf8;">0</b></div>
-    <div class="mini-stat">Local: <b id="statLocal" style="color:#22c55e;">0</b></div>
-    <div class="mini-stat">Toll-Free: <b id="statToll" style="color:#fbbf24;">0</b></div>
-    <div class="mini-stat">States: <b id="statStates" style="color:#c084fc;">0</b></div>
-    <div class="mini-stat">Storage: <b id="statStorage">0%</b></div>
+  <div class="header-actions">
+    <div class="mini-stats"><div class="mini-stat" id="scanStatusBadge" style="border-color:#475569; color:#94a3b8;">Status: <b>Idle</b></div>
+      <div class="mini-stat">Saved: <b id="statTotal" style="color:#38bdf8;">0</b></div>
+      <div class="mini-stat">Local: <b id="statLocal" style="color:#22c55e;">0</b></div>
+      <div class="mini-stat">Toll-Free: <b id="statToll" style="color:#fbbf24;">0</b></div>
+      <div class="mini-stat">States: <b id="statStates" style="color:#c084fc;">0</b></div>
+      <div class="mini-stat">Storage: <b id="statStorage">0%</b></div>
+    </div>
+    <button class="shutdown-button" onclick="shutdownApp()">Shutdown App</button>
+  </div>
+</div>
+<div id="shutdownOverlay" role="alertdialog" aria-modal="true" aria-labelledby="shutdownTitle">
+  <div>
+    <h1 id="shutdownTitle">App Stopped</h1>
+    <div>You may safely close this tab/window.</div>
   </div>
 </div>
 <div class="square-grid">
@@ -125,10 +139,6 @@
       <label style="color:#fbbf24;">Extracted Emails (<span id="emailCount">0</span>)</label>
       <div id="emailListBox" style="background:#0f172a; border:1px solid #334155; border-radius:6px; height:72px; overflow-y:auto; padding:5px 8px; font-size:11.5px; color:#fbbf24;">No emails scanned yet. Click "Scan Box 4 Websites for Emails" above.</div>
     </div>
-    <div>
-      <label>Live Activity &amp; Debug Console</label>
-      <div id="console" style="height:68px;">Ready! All 4 square panels are active.</div>
-    </div>
   </div>
 
   <div class="sq-box">
@@ -163,6 +173,13 @@
       <table><thead><tr><th>Name</th><th>Clean Phone</th><th>Carrier</th><th>Email</th><th>Web</th><th>City</th><th>Send</th></tr></thead><tbody id="sortedBody"></tbody></table>
     </div>
   </div>
+</div>
+<div class="sq-box" style="grid-column:1 / -1; height:auto; min-height:170px;">
+  <div class="box-title">
+    <span>Live Activity &amp; Debug Console</span>
+    <button class="btn-gray" style="width:auto; padding:5px 9px;" onclick="clearConsole()">Clear Console</button>
+  </div>
+  <div id="console" style="height:120px;">Ready! All 4 square panels are active.</div>
 </div>
 
 <script>
@@ -202,8 +219,57 @@
   let savedRecords = JSON.parse(localStorage.getItem("usa_extracted_records_v2") || "[]");
   let seenPhones = new Set(savedRecords.map(r => (r.phone || "").replace(/\D/g, "")));
   let sortedValidRecords = [], stopBatch = false, pauseBatch = false, isScanning = false, stopEmailScan = false;
+  const activeTimeouts = new Map();
+  const activeRequests = new Set();
   let clickedOutreachContacts = new Set(loadOutreachStorage(OUTREACH_SENT_STORAGE_KEY).filter(key => typeof key === "string"));
   let manualOutreachContacts = loadOutreachStorage(OUTREACH_MANUAL_STORAGE_KEY).filter(contact => contact && typeof contact.phone === "string");
+
+  function startTrackedTimeout(callback, delayMs) {
+    let timerId;
+    timerId = setTimeout(() => {
+      activeTimeouts.delete(timerId);
+      callback();
+    }, delayMs);
+    activeTimeouts.set(timerId, null);
+    return timerId;
+  }
+
+  function waitForTrackedTimeout(delayMs) {
+    return new Promise(resolve => {
+      let timerId;
+      timerId = startTrackedTimeout(() => {
+        activeTimeouts.delete(timerId);
+        resolve();
+      }, delayMs);
+      activeTimeouts.set(timerId, resolve);
+    });
+  }
+
+  function shutdownApp() {
+    if (!confirm("Stop the app and cancel active scans?")) return;
+
+    stopBatch = true;
+    pauseBatch = false;
+    isScanning = false;
+    stopEmailScan = true;
+    activeRequests.forEach(controller => controller.abort());
+    activeRequests.clear();
+    activeTimeouts.forEach((resolve, timerId) => {
+      clearTimeout(timerId);
+      if (resolve) resolve();
+    });
+    activeTimeouts.clear();
+
+    const scanButton = document.getElementById("btnPausePlay");
+    if (scanButton) {
+      scanButton.textContent = "Pause";
+      scanButton.style.background = "#d97706";
+    }
+    setScanStatus("Stopped", "#f87171");
+    void fetch("/shutdown", { method: "POST" }).catch(() => {});
+    document.getElementById("shutdownOverlay").classList.add("visible");
+    window.close();
+  }
 
   function setScanStatus(stateText, color) {
     const badge = document.getElementById("scanStatusBadge");
@@ -265,6 +331,9 @@
   }
 
   function log(msg) { const b = document.getElementById("console"); b.innerHTML += "<br>> " + msg; b.scrollTop = b.scrollHeight; }
+  function clearConsole() {
+    document.getElementById("console").textContent = "Console cleared.";
+  }
   function updateStats() {
     let localCnt = 0, tollCnt = 0, stSet = new Set();
     savedRecords.forEach(r => {
@@ -454,6 +523,13 @@
   function addManualOutreachContact() {
     const input = document.getElementById("manualOutreachPhone");
     const phone = input.value.trim();
+    if (!phone) {
+      const contacts = getOutreachContacts();
+      renderOutreachQueue();
+      document.getElementById("outreachQueue").scrollTop = 0;
+      log(`Loaded ${contacts.length} extracted phone number${contacts.length === 1 ? "" : "s"} into the Outreach Queue.`);
+      return;
+    }
     const digits = phone.replace(/\D/g, "");
     if (digits.length < 7 || digits.length > 15) {
       log("Enter a phone number containing 7 to 15 digits.");
@@ -619,27 +695,34 @@
     window.open(`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Quick question for " + name)}&body=${encodeURIComponent(buildOutreachMsg(name, city, cat))}`, "_blank");
   }
 
-    async function fetchWithTimeout(url, ms = 4500) {
+  async function fetchWithTimeout(url, ms = 4500) {
     const ctrl = new AbortController();
-    const id = setTimeout(() => ctrl.abort(), ms);
+    activeRequests.add(ctrl);
+    const id = startTrackedTimeout(() => ctrl.abort(), ms);
     try {
       const res = await fetch(url, { signal: ctrl.signal });
-      clearTimeout(id);
       return res;
-    } catch (e) { clearTimeout(id); throw e; }
+    } finally {
+      clearTimeout(id);
+      activeTimeouts.delete(id);
+      activeRequests.delete(ctrl);
+    }
   }
 
-            async function safeFetchText(url, ms = 4000) {
+  async function safeFetchText(url, ms = 4000) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), ms);
+    activeRequests.add(ctrl);
+    const timer = startTrackedTimeout(() => ctrl.abort(), ms);
     try {
       const res = await fetch(url, { signal: ctrl.signal });
-      clearTimeout(timer);
       if (!res.ok) return "";
       return await res.text();
     } catch (e) {
-      clearTimeout(timer);
       return "";
+    } finally {
+      clearTimeout(timer);
+      activeTimeouts.delete(timer);
+      activeRequests.delete(ctrl);
     }
   }
 
@@ -724,6 +807,7 @@
             }
           } catch (innerErr) {}
         }));
+        if (stopEmailScan) return;
         renderSortedBox();
         renderEmailList();
         log(`Checked ${Math.min(i + batchSize, list.length)}/${list.length} sites (${found} new emails)...`);
@@ -843,9 +927,19 @@
   }
 
   function loadCities() {
-    const st = document.getElementById("stateSelect").value, ctSel = document.getElementById("citySelect"); ctSel.innerHTML = "";
-    const cities = usaDatabase[st] || [];
+    const st = document.getElementById("stateSelect").value;
+    const ctSel = document.getElementById("citySelect");
+    ctSel.replaceChildren();
+    const cities = Object.prototype.hasOwnProperty.call(usaDatabase, st) && Array.isArray(usaDatabase[st])
+      ? usaDatabase[st]
+      : [];
     cities.forEach((c, idx) => ctSel.add(new Option(`${idx + 1}. ${c.name}`, idx)));
+    if (cities.length === 0) {
+      ctSel.add(new Option("No cities available for this state", ""));
+      ctSel.disabled = true;
+    } else {
+      ctSel.disabled = false;
+    }
     const idx = cities.findIndex(c => c.name === "Austin");
     if (st === "Texas" && idx !== -1) ctSel.value = idx;
     document.getElementById("startCityNum").value = 1;
@@ -889,12 +983,25 @@
     let lastFailure = "Network error";
     for (let m = 0; m < mirrors.length; m++) {
       try {
-        const res = await fetch(mirrors[m], { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "data=" + encodeURIComponent(query) });
-        if (!res.ok) { lastFailure = `HTTP ${res.status}`; continue; }
-        const newCount = addOverpassResults(await res.json(), state, cityObj, keyword);
-        log(prefix + `${cityObj.name}: +${newCount} numbers`);
-        return;
+        if (stopBatch) return;
+        const controller = new AbortController();
+        activeRequests.add(controller);
+        try {
+          const res = await fetch(mirrors[m], {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: "data=" + encodeURIComponent(query),
+            signal: controller.signal
+          });
+          if (!res.ok) { lastFailure = `HTTP ${res.status}`; continue; }
+          const newCount = addOverpassResults(await res.json(), state, cityObj, keyword);
+          log(prefix + `${cityObj.name}: +${newCount} numbers`);
+          return;
+        } finally {
+          activeRequests.delete(controller);
+        }
       } catch (err) {
+        if (stopBatch) return;
         lastFailure = err instanceof TypeError ? "Network error or request blocked by the browser" : "Invalid response from Overpass";
       }
     }
@@ -906,7 +1013,15 @@
     stopBatch = false; pauseBatch = false; isScanning = true;
     setScanStatus("Running", "#22c55e");
     const st = document.getElementById("stateSelect").value, idx = document.getElementById("citySelect").value;
-    await extractCity(st, usaDatabase[st][idx], document.getElementById("keyword").value, document.getElementById("radiusSelect").value, document.getElementById("modeSelect").value);
+    const city = (usaDatabase[st] || [])[idx];
+    if (!city) {
+      isScanning = false;
+      setScanStatus("Idle", "#94a3b8");
+      log("Select a city available in the chosen state before scanning.");
+      return;
+    }
+    await extractCity(st, city, document.getElementById("keyword").value, document.getElementById("radiusSelect").value, document.getElementById("modeSelect").value);
+    if (stopBatch) return;
     saveToStorage(); renderRawTable();
     isScanning = false;
     if (!stopBatch) setScanStatus("Idle", "#94a3b8");
@@ -924,14 +1039,15 @@
 
     for (let i = startIdx; i < cities.length; i += 3) {
       while (pauseBatch && !stopBatch) {
-        await new Promise(r => setTimeout(r, 300));
+        await waitForTrackedTimeout(300);
       }
       if (stopBatch) break;
       document.getElementById("startCityNum").value = i + 1;
       const batch = cities.slice(i, i + 3);
       await Promise.all(batch.map((c, idx) => extractCity(st, c, kw, rad, mode, `[${i + idx + 1}/${cities.length}] `)));
+      if (stopBatch) break;
       saveToStorage(); renderRawTable();
-      await new Promise(r => setTimeout(r, 800));
+      await waitForTrackedTimeout(800);
     }
 
     isScanning = false;
