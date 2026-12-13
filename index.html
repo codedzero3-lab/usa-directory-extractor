@@ -16,10 +16,11 @@
   #shutdownOverlay { display: none; position: fixed; inset: 0; z-index: 10000; align-items: center; justify-content: center; padding: 24px; background: #0f172a; color: #f8fafc; text-align: center; }
   #shutdownOverlay.visible { display: flex; }
   #shutdownOverlay h1 { margin-bottom: 8px; color: #86efac; font-size: 24px; }
-  .square-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .square-grid { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 12px; }
+  .left-column { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
   @media (max-width: 1000px) { .square-grid { grid-template-columns: 1fr; } }
   .sq-box { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 14px; height: 375px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 4px 12px rgba(0,0,0,0.35); overflow: hidden; }
-  .console-box { grid-column: 1; height: 200px; max-height: 200px; min-height: 160px; }
+  .console-box { width: 100%; height: 200px; max-height: 200px; min-height: 160px; }
   .raw-box { grid-column: 1 / -1; height: 420px; }
   .box-title { font-size: 14px; font-weight: bold; color: #38bdf8; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
   .row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: flex-end; }
@@ -69,48 +70,58 @@
   </div>
 </div>
 <div class="square-grid">
-  <div class="sq-box">
-    <div>
-      <div class="box-title"><span>Box 1: Map &amp; File Extractor</span><span style="font-size:11px; color:#94a3b8;">USA Database Ready</span></div>
-      <div class="row">
-        <div class="col"><label>State</label><select id="stateSelect" onchange="loadCities()" oninput="loadCities()"></select></div>
-        <div class="col"><label>City</label><select id="citySelect"></select></div>
-        <div class="col"><label>Directory Mode</label>
-          <select id="modeSelect">
-            <option value="all">All Businesses</option>
-            <option value="professionals">Solo Professionals</option>
-            <option value="contractors">Contractors</option>
-          </select>
+  <div class="left-column">
+    <div class="sq-box">
+      <div>
+        <div class="box-title"><span>Box 1: Map &amp; File Extractor</span><span style="font-size:11px; color:#94a3b8;">USA Database Ready</span></div>
+        <div class="row">
+          <div class="col"><label>State</label><select id="stateSelect" onchange="loadCities()" oninput="loadCities()"></select></div>
+          <div class="col"><label>City</label><select id="citySelect"></select></div>
+          <div class="col"><label>Directory Mode</label>
+            <select id="modeSelect">
+              <option value="all">All Businesses</option>
+              <option value="professionals">Solo Professionals</option>
+              <option value="contractors">Contractors</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <div class="col"><label>Radius</label>
+            <select id="radiusSelect">
+              <option value="5000">5 km</option>
+              <option value="10000" selected>10 km</option>
+              <option value="25000">25 km</option>
+              <option value="50000">50 km</option>
+            </select>
+          </div>
+          <div class="col" style="max-width:75px;"><label>City #</label><input type="number" id="startCityNum" value="1" min="1"></div>
+          <div class="col"><label>Keyword</label><input type="text" id="keyword" placeholder="Optional..."></div>
+        </div>
+        <div class="row">
+          <div class="col"><button onclick="runOneCity()">Scan City</button></div>
+          <div class="col"><button class="btn-purple" onclick="runWholeState()">Scan State</button></div>
+          <div class="col"><button id="btnPausePlay" class="btn-orange" onclick="togglePausePlay()">Pause</button></div>
+          <div class="col"><button class="btn-red" onclick="stopScanCompletely()">Stop</button></div>
+
+          <div class="col"><button class="btn-gray" onclick="clearSavedData()">Clear</button></div>
         </div>
       </div>
-      <div class="row">
-        <div class="col"><label>Radius</label>
-          <select id="radiusSelect">
-            <option value="5000">5 km</option>
-            <option value="10000" selected>10 km</option>
-            <option value="25000">25 km</option>
-            <option value="50000">50 km</option>
-          </select>
+      <div style="border-top:1px solid #334155; padding-top:8px;">
+        <label>Or Paste Text / Upload Local .VCF (vCard), .TXT, or .CSV File</label>
+        <div class="row" style="margin-bottom:4px;">
+          <div class="col" style="flex:1.5;"><input type="text" id="pasteInput" placeholder="Paste text with phone numbers here..."></div>
+          <div class="col"><input type="file" id="fileInput" accept=".vcf,.txt,.csv,.html,.json" multiple style="padding:4px;"></div>
+          <div class="col" style="max-width:95px;"><button class="btn-teal" onclick="parseCustomInputs()">Parse</button></div>
         </div>
-        <div class="col" style="max-width:75px;"><label>City #</label><input type="number" id="startCityNum" value="1" min="1"></div>
-        <div class="col"><label>Keyword</label><input type="text" id="keyword" placeholder="Optional..."></div>
-      </div>
-      <div class="row">
-        <div class="col"><button onclick="runOneCity()">Scan City</button></div>
-        <div class="col"><button class="btn-purple" onclick="runWholeState()">Scan State</button></div>
-        <div class="col"><button id="btnPausePlay" class="btn-orange" onclick="togglePausePlay()">Pause</button></div>
-        <div class="col"><button class="btn-red" onclick="stopScanCompletely()">Stop</button></div>
-        
-        <div class="col"><button class="btn-gray" onclick="clearSavedData()">Clear</button></div>
       </div>
     </div>
-    <div style="border-top:1px solid #334155; padding-top:8px;">
-      <label>Or Paste Text / Upload Local .VCF (vCard), .TXT, or .CSV File</label>
-      <div class="row" style="margin-bottom:4px;">
-        <div class="col" style="flex:1.5;"><input type="text" id="pasteInput" placeholder="Paste text with phone numbers here..."></div>
-        <div class="col"><input type="file" id="fileInput" accept=".vcf,.txt,.csv,.html,.json" multiple style="padding:4px;"></div>
-        <div class="col" style="max-width:95px;"><button class="btn-teal" onclick="parseCustomInputs()">Parse</button></div>
+
+    <div class="sq-box console-box">
+      <div class="box-title">
+        <span>Live Activity &amp; Debug Console</span>
+        <button class="btn-gray" style="width:auto; padding:5px 9px;" onclick="clearConsole()">Clear Console</button>
       </div>
+      <div id="console" style="height:120px;">Ready! All 4 square panels are active.</div>
     </div>
   </div>
 
@@ -142,14 +153,6 @@
       <label style="color:#fbbf24;">Extracted Emails (<span id="emailCount">0</span>)</label>
       <div id="emailListBox" style="background:#0f172a; border:1px solid #334155; border-radius:6px; height:72px; overflow-y:auto; padding:5px 8px; font-size:11.5px; color:#fbbf24;">No emails scanned yet. Click "Scan Box 4 Websites for Emails" above.</div>
     </div>
-  </div>
-
-  <div class="sq-box console-box">
-    <div class="box-title">
-      <span>Live Activity &amp; Debug Console</span>
-      <button class="btn-gray" style="width:auto; padding:5px 9px;" onclick="clearConsole()">Clear Console</button>
-    </div>
-    <div id="console" style="height:120px;">Ready! All 4 square panels are active.</div>
   </div>
 
   <div class="sq-box raw-box">
