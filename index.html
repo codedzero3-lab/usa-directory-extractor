@@ -54,6 +54,7 @@
   .outreach-contact-info { min-width: 0; overflow-wrap: anywhere; }
   .outreach-contact-meta { color: #64748b; font-size: 10px; }
   .outreach-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .outreach-status { width: auto; min-width: 112px; padding: 4px 6px; font-size: 10px; }
   .outreach-actions button { width: auto; padding: 4px 7px; font-size: 10px; }
   .outreach-sent { color: #15803d; font-size: 10px; white-space: nowrap; }
   #console { background: #1e293b; color: #f1f5f9; font-family: Consolas, monospace; padding: 8px; height: 95px; overflow-y: auto; border-radius: 6px; font-size: 11.5px; border: 1px solid #334155; }
@@ -238,6 +239,9 @@
 
   const OUTREACH_SENT_STORAGE_KEY = "usa_outreach_sent_contacts_v1";
   const OUTREACH_MANUAL_STORAGE_KEY = "usa_outreach_manual_contacts_v1";
+  const OUTREACH_STATUS_STORAGE_KEY = "usa_outreach_contact_statuses_v1";
+  const OUTREACH_NO_WHATSAPP_STORAGE_KEY = "usa_outreach_no_whatsapp_contacts_v1";
+  const OUTREACH_STATUSES = ["Pending", "Clicked", "Delivered ✓✓", "No WhatsApp", "Replied"];
   const REPLY_BACK_PHONE_STORAGE_KEY = "usa_reply_back_phone_v1";
   const mirrors = ["https://" + "overpass-api.de/api/interpreter", "https://" + "maps.mail.ru/osm/tools/overpass/api/interpreter"];
   let savedRecords = JSON.parse(localStorage.getItem("usa_extracted_records_v2") || "[]");
@@ -247,6 +251,11 @@
   const activeRequests = new Set();
   let clickedOutreachContacts = new Set(loadOutreachStorage(OUTREACH_SENT_STORAGE_KEY).filter(key => typeof key === "string"));
   let manualOutreachContacts = loadOutreachStorage(OUTREACH_MANUAL_STORAGE_KEY).filter(contact => contact && typeof contact.phone === "string");
+  let outreachStatuses = loadOutreachStatusStorage();
+  let noWhatsAppOutreachContacts = new Set([
+    ...loadOutreachStorage(OUTREACH_NO_WHATSAPP_STORAGE_KEY).filter(key => typeof key === "string"),
+    ...Object.keys(outreachStatuses).filter(key => outreachStatuses[key] === "No WhatsApp")
+  ]);
   let lastSelectedOutreachContactKey = "";
 
   function startTrackedTimeout(callback, delayMs) {
@@ -317,6 +326,22 @@
     }
     log("Outreach data in this browser has an invalid format and was ignored.");
     return [];
+  }
+
+  function loadOutreachStatusStorage() {
+    const stored = localStorage.getItem(OUTREACH_STATUS_STORAGE_KEY);
+    if (!stored) return {};
+    try {
+      const value = JSON.parse(stored);
+      if (value && typeof value === "object" && !Array.isArray(value)) {
+        return Object.fromEntries(Object.entries(value).filter(([, status]) => OUTREACH_STATUSES.includes(status)));
+      }
+    } catch (error) {
+      log(`Could not read outreach outcome statuses: ${error.message}`);
+      return {};
+    }
+    log("Outreach outcome statuses had an invalid format and were ignored.");
+    return {};
   }
 
   function togglePausePlay() {
@@ -437,6 +462,43 @@
     ].join("|");
   }
 
+  function getOutreachStatus(contact) {
+    const key = getOutreachContactKey(contact);
+    return outreachStatuses[key] || (clickedOutreachContacts.has(key) ? "Clicked" : "Pending");
+  }
+
+  function isOutreachContactMessaged(contact) {
+    return ["Clicked", "Delivered ✓✓", "Replied"].includes(getOutreachStatus(contact));
+  }
+
+  function isNoWhatsAppOutreachContact(contact) {
+    return noWhatsAppOutreachContacts.has(getOutreachContactKey(contact)) || getOutreachStatus(contact) === "No WhatsApp";
+  }
+
+  function isNonMobileOutreachContact(contact) {
+    if (contact.isLandline === true || contact.is_landline === true || contact.isNonMobile === true || contact.is_non_mobile === true) return true;
+    return [contact.phoneType, contact.phone_type, contact.lineType, contact.line_type, contact.phoneLineType, contact.phone_line_type]
+      .some(type => /^(landline|fixed[ _-]?line|non[ _-]?mobile)$/i.test(String(type || "").trim()));
+  }
+
+  function setOutreachStatus(contact, status, preserveNoWhatsApp = false) {
+    if (!OUTREACH_STATUSES.includes(status)) return;
+    const key = getOutreachContactKey(contact);
+    outreachStatuses[key] = status;
+    if (["Clicked", "Delivered ✓✓", "Replied"].includes(status)) clickedOutreachContacts.add(key);
+    else clickedOutreachContacts.delete(key);
+    if (status === "No WhatsApp") noWhatsAppOutreachContacts.add(key);
+    else if (!preserveNoWhatsApp) noWhatsAppOutreachContacts.delete(key);
+    try {
+      localStorage.setItem(OUTREACH_STATUS_STORAGE_KEY, JSON.stringify(outreachStatuses));
+      localStorage.setItem(OUTREACH_SENT_STORAGE_KEY, JSON.stringify([...clickedOutreachContacts]));
+      localStorage.setItem(OUTREACH_NO_WHATSAPP_STORAGE_KEY, JSON.stringify([...noWhatsAppOutreachContacts]));
+    } catch (error) {
+      log(`Could not save outreach status in this browser: ${error.message}`);
+    }
+    renderOutreachQueue();
+  }
+
   function getOutreachContacts() {
     const contacts = new Map();
     [...savedRecords, ...sortedValidRecords, ...manualOutreachContacts].forEach(contact => {
@@ -455,7 +517,7 @@
     const lastIndex = contacts.findIndex(contact => getOutreachContactKey(contact) === lastSelectedOutreachContactKey);
     const startIndex = lastIndex < 0 ? 0 : (lastIndex + 1) % contacts.length;
     return contacts.slice(startIndex).concat(contacts.slice(0, startIndex)).find(contact =>
-      isReachablePhone(contact) && !clickedOutreachContacts.has(getOutreachContactKey(contact))
+      isReachablePhone(contact) && !isOutreachContactMessaged(contact)
     ) || null;
   }
 
@@ -488,6 +550,16 @@
 
       const actions = document.createElement("div");
       actions.className = "outreach-actions";
+      const status = document.createElement("select");
+      status.className = "outreach-status";
+      status.setAttribute("aria-label", `Outreach status for ${contact.name || contact.phone}`);
+      const currentStatus = getOutreachStatus(contact);
+      OUTREACH_STATUSES.forEach(value => status.add(new Option(value, value)));
+      status.value = currentStatus;
+      status.addEventListener("change", () => setOutreachStatus(contact, status.value));
+      actions.appendChild(status);
+
+      const canUseWhatsApp = !isNoWhatsAppOutreachContact(contact) && !isNonMobileOutreachContact(contact);
       const whatsapp = document.createElement("button");
       whatsapp.className = "btn-green";
       whatsapp.textContent = "WhatsApp";
@@ -505,27 +577,15 @@
       sms.textContent = "SMS";
       sms.disabled = !isReachablePhone(contact);
       sms.addEventListener("click", () => openOutreachChannel(contact, "sms"));
-      actions.append(whatsapp, whatsappApp, sms);
-
-      if (clickedOutreachContacts.has(getOutreachContactKey(contact))) {
-        const sent = document.createElement("span");
-        sent.className = "outreach-sent";
-        sent.textContent = "Sent ✓";
-        actions.appendChild(sent);
-      }
+      if (canUseWhatsApp) actions.append(whatsapp, whatsappApp);
+      actions.appendChild(sms);
       row.append(info, actions);
       box.appendChild(row);
     });
   }
 
   function markOutreachContactClicked(contact) {
-    clickedOutreachContacts.add(getOutreachContactKey(contact));
-    try {
-      localStorage.setItem(OUTREACH_SENT_STORAGE_KEY, JSON.stringify([...clickedOutreachContacts]));
-    } catch (error) {
-      log(`Could not save outreach status in this browser: ${error.message}`);
-    }
-    renderOutreachQueue();
+    setOutreachStatus(contact, "Clicked", true);
   }
 
   function openOutreachChannel(contact, channel) {
@@ -630,7 +690,19 @@
     }
 
     lastSelectedOutreachContactKey = getOutreachContactKey(contact);
-    openOutreachChannel(contact, "whatsapp");
+    const channel = isNoWhatsAppOutreachContact(contact) || isNonMobileOutreachContact(contact)
+      ? "sms"
+      : "whatsapp";
+    openOutreachChannel(contact, channel);
+    input.value = "";
+    const nextContact = getNextUnmessagedOutreachContact();
+    if (nextContact) {
+      input.value = nextContact.phone;
+      lastSelectedOutreachContactKey = getOutreachContactKey(nextContact);
+      log(`Next number loaded: ${nextContact.name || "contact"}.`);
+    } else {
+      log("Outreach queue finished: no un-messaged numbers remain.");
+    }
   }
 
   function saveReplyBackPhone() {
