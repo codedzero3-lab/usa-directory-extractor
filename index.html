@@ -19,7 +19,8 @@
   .square-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   @media (max-width: 1000px) { .square-grid { grid-template-columns: 1fr; } }
   .sq-box { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 14px; height: 375px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 4px 12px rgba(0,0,0,0.35); overflow: hidden; }
-  .console-box { height: 200px; max-height: 200px; min-height: 160px; }
+  .console-box { grid-column: 1; height: 200px; max-height: 200px; min-height: 160px; }
+  .raw-box { grid-column: 1 / -1; height: 420px; }
   .box-title { font-size: 14px; font-weight: bold; color: #38bdf8; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
   .row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: flex-end; }
   .col { flex: 1; min-width: 90px; }
@@ -72,7 +73,7 @@
     <div>
       <div class="box-title"><span>Box 1: Map &amp; File Extractor</span><span style="font-size:11px; color:#94a3b8;">USA Database Ready</span></div>
       <div class="row">
-        <div class="col"><label>State</label><select id="stateSelect" onchange="loadCities()"></select></div>
+        <div class="col"><label>State</label><select id="stateSelect" onchange="loadCities()" oninput="loadCities()"></select></div>
         <div class="col"><label>City</label><select id="citySelect"></select></div>
         <div class="col"><label>Directory Mode</label>
           <select id="modeSelect">
@@ -118,6 +119,7 @@
       <div class="box-title"><span style="color:#38bdf8;">Box 2: Free Outreach (WhatsApp &amp; Email Scraper)</span><span style="font-size:11px; color:#22c55e;">Zero Cost</span></div>
       <label>Message Template (Leave blank for AUTO-JOB message, or use {name}, {job}, {city}, {reply})</label>
       <textarea id="outreachTpl" rows="2" style="margin-bottom:8px;" placeholder="Leave blank to auto-write based on their job, or type: Hi {name}, we help {job} teams in {city}..."></textarea>
+      <button class="btn-green" style="margin-bottom:8px;" onclick="sendLoadedOutreachNumber()">Send</button>
       <div style="margin:5px 0;">
         <label for="replyBackPhone">Reply-Back Phone Number</label>
         <input id="replyBackPhone" type="tel" placeholder="+1 (555) 123-4567" autocomplete="tel" oninput="saveReplyBackPhone()">
@@ -142,7 +144,15 @@
     </div>
   </div>
 
-  <div class="sq-box">
+  <div class="sq-box console-box">
+    <div class="box-title">
+      <span>Live Activity &amp; Debug Console</span>
+      <button class="btn-gray" style="width:auto; padding:5px 9px;" onclick="clearConsole()">Clear Console</button>
+    </div>
+    <div id="console" style="height:120px;">Ready! All 4 square panels are active.</div>
+  </div>
+
+  <div class="sq-box raw-box">
     <div class="box-title">
       <span>Box 3: Raw Extracted (<span id="rawCount">0</span>)</span>
       <div style="display:flex; gap:5px;">
@@ -153,14 +163,6 @@
     <div class="table-wrap">
       <table><thead><tr><th>Name</th><th>Phone</th><th>Status</th><th>Carrier</th><th>Address</th><th>Web</th><th>City</th></tr></thead><tbody id="tableBody"></tbody></table>
     </div>
-  </div>
-
-  <div class="sq-box console-box">
-    <div class="box-title">
-      <span>Live Activity &amp; Debug Console</span>
-      <button class="btn-gray" style="width:auto; padding:5px 9px;" onclick="clearConsole()">Clear Console</button>
-    </div>
-    <div id="console" style="height:120px;">Ready! All 4 square panels are active.</div>
   </div>
 
   <div class="sq-box" style="border-color:#16a34a; grid-column: 1 / -1; height: 420px;">
@@ -417,6 +419,15 @@
     );
   }
 
+  function getNextUnmessagedOutreachContact() {
+    const contacts = getOutreachContacts();
+    const lastIndex = contacts.findIndex(contact => getOutreachContactKey(contact) === lastSelectedOutreachContactKey);
+    const startIndex = lastIndex < 0 ? 0 : (lastIndex + 1) % contacts.length;
+    return contacts.slice(startIndex).concat(contacts.slice(0, startIndex)).find(contact =>
+      isReachablePhone(contact) && !clickedOutreachContacts.has(getOutreachContactKey(contact))
+    ) || null;
+  }
+
   function renderOutreachQueue() {
     const box = document.getElementById("outreachQueue");
     const count = document.getElementById("outreachQueueCount");
@@ -527,13 +538,8 @@
     const input = document.getElementById("manualOutreachPhone");
     const phone = input.value.trim();
     if (!phone) {
-      const contacts = getOutreachContacts();
       renderOutreachQueue();
-      const lastIndex = contacts.findIndex(contact => getOutreachContactKey(contact) === lastSelectedOutreachContactKey);
-      const startIndex = lastIndex < 0 ? 0 : (lastIndex + 1) % contacts.length;
-      const nextContact = contacts.slice(startIndex).concat(contacts.slice(0, startIndex)).find(contact =>
-        isReachablePhone(contact) && !clickedOutreachContacts.has(getOutreachContactKey(contact))
-      );
+      const nextContact = getNextUnmessagedOutreachContact();
       if (!nextContact) {
         log("No un-messaged phone numbers are available in the Outreach Queue.");
         return;
@@ -563,6 +569,37 @@
     input.value = "";
     renderOutreachQueue();
     log("Manual test number added to the outreach queue.");
+  }
+
+  function sendLoadedOutreachNumber() {
+    const input = document.getElementById("manualOutreachPhone");
+    const phone = input.value.trim();
+    let contact = null;
+
+    if (phone) {
+      const digits = phone.replace(/\D/g, "");
+      if (digits.length < 7 || digits.length > 15) {
+        log("Enter a valid phone number in the manual phone input or leave it empty to use the Outreach Queue.");
+        return;
+      }
+      contact = getOutreachContacts().find(item => getOutreachPhoneDigits(item) === digits) || {
+        name: "Manual test",
+        phone,
+        cat: "General",
+        city: "Manual number",
+        state: ""
+      };
+    } else {
+      contact = getNextUnmessagedOutreachContact();
+      if (!contact) {
+        log("No un-messaged phone numbers are available in the Outreach Queue.");
+        return;
+      }
+      input.value = contact.phone;
+    }
+
+    lastSelectedOutreachContactKey = getOutreachContactKey(contact);
+    openOutreachChannel(contact, "whatsapp");
   }
 
   function saveReplyBackPhone() {
@@ -935,6 +972,8 @@
     document.getElementById("replyBackPhone").value = localStorage.getItem(REPLY_BACK_PHONE_STORAGE_KEY) || "";
     const stSel = document.getElementById("stateSelect");
     Object.keys(usaDatabase).forEach(st => stSel.add(new Option(st, st)));
+    stSel.addEventListener("input", loadCities);
+    stSel.addEventListener("change", loadCities);
     stSel.value = "Texas"; loadCities(); updateStats();
     if (savedRecords.length > 0) { renderRawTable(); sortAndCleanNumbers(); renderEmailList(); }
     renderOutreachQueue();
