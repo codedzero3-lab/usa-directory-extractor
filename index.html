@@ -225,6 +225,7 @@
   const activeRequests = new Set();
   let clickedOutreachContacts = new Set(loadOutreachStorage(OUTREACH_SENT_STORAGE_KEY).filter(key => typeof key === "string"));
   let manualOutreachContacts = loadOutreachStorage(OUTREACH_MANUAL_STORAGE_KEY).filter(contact => contact && typeof contact.phone === "string");
+  let lastSelectedOutreachContactKey = "";
 
   function startTrackedTimeout(callback, delayMs) {
     let timerId;
@@ -528,8 +529,19 @@
     if (!phone) {
       const contacts = getOutreachContacts();
       renderOutreachQueue();
-      document.getElementById("outreachQueue").scrollTop = 0;
-      log(`Loaded ${contacts.length} extracted phone number${contacts.length === 1 ? "" : "s"} into the Outreach Queue.`);
+      const lastIndex = contacts.findIndex(contact => getOutreachContactKey(contact) === lastSelectedOutreachContactKey);
+      const startIndex = lastIndex < 0 ? 0 : (lastIndex + 1) % contacts.length;
+      const nextContact = contacts.slice(startIndex).concat(contacts.slice(0, startIndex)).find(contact =>
+        isReachablePhone(contact) && !clickedOutreachContacts.has(getOutreachContactKey(contact))
+      );
+      if (!nextContact) {
+        log("No un-messaged phone numbers are available in the Outreach Queue.");
+        return;
+      }
+      input.value = nextContact.phone;
+      input.focus();
+      lastSelectedOutreachContactKey = getOutreachContactKey(nextContact);
+      log(`Loaded ${nextContact.name || "contact"}'s number into the input.`);
       return;
     }
     const digits = phone.replace(/\D/g, "");
