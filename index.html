@@ -475,6 +475,12 @@
     return noWhatsAppOutreachContacts.has(getOutreachContactKey(contact)) || getOutreachStatus(contact) === "No WhatsApp";
   }
 
+  function isTollFreeOutreachContact(contact) {
+    let digits = getOutreachPhoneDigits(contact);
+    if (digits.length === 11 && digits.startsWith("1")) digits = digits.slice(1);
+    return ["800", "888", "877", "866", "855", "844", "833"].includes(digits.slice(0, 3));
+  }
+
   function isNonMobileOutreachContact(contact) {
     if (contact.isLandline === true || contact.is_landline === true || contact.isNonMobile === true || contact.is_non_mobile === true) return true;
     return [contact.phoneType, contact.phone_type, contact.lineType, contact.line_type, contact.phoneLineType, contact.phone_line_type]
@@ -559,7 +565,9 @@
       status.addEventListener("change", () => setOutreachStatus(contact, status.value));
       actions.appendChild(status);
 
-      const canUseWhatsApp = !isNoWhatsAppOutreachContact(contact) && !isNonMobileOutreachContact(contact);
+      const canUseWhatsApp = !isNoWhatsAppOutreachContact(contact) &&
+        !isNonMobileOutreachContact(contact) &&
+        !isTollFreeOutreachContact(contact);
       const whatsapp = document.createElement("button");
       whatsapp.className = "btn-green";
       whatsapp.textContent = "WhatsApp";
